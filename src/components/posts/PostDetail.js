@@ -8,6 +8,23 @@ import {
   savedPostService
 } from '../../services/api';
 
+import './post-detail.css';
+
+// ==================================================
+// CONSTANTS
+// ==================================================
+
+const POST_CATEGORIES = [
+  { value: 'philosophy', label: 'Philosophy' },
+  { value: 'ayurveda', label: 'Ayurveda' },
+  { value: 'music', label: 'Music' },
+  { value: 'history', label: 'History' },
+  { value: 'yoga', label: 'Yoga' },
+  { value: 'architecture', label: 'Architecture' },
+  { value: 'literature', label: 'Literature' },
+  { value: 'science', label: 'Science' }
+];
+
 // ==================================================
 // HELPERS
 // ==================================================
@@ -47,28 +64,32 @@ const normalizeComment = (comment) => ({
   replies: (comment.replies || []).map(normalizeComment)
 });
 
-const countComments = (items = []) => {
-  return items.reduce(
+const countComments = (items = []) => (
+  items.reduce(
     (total, item) => total + 1 + countComments(item.replies || []),
     0
-  );
-};
+  )
+);
 
-const updateCommentTree = (items, targetId, updater) => {
-  return items.map(item => {
+const updateCommentTree = (items, targetId, updater) => (
+  items.map((item) => {
     if (item.id === targetId) {
       return updater(item);
     }
 
     return {
       ...item,
-      replies: updateCommentTree(item.replies || [], targetId, updater)
+      replies: updateCommentTree(
+        item.replies || [],
+        targetId,
+        updater
+      )
     };
-  });
-};
+  })
+);
 
-const appendReplyToTree = (items, parentId, newReply) => {
-  return items.map(item => {
+const appendReplyToTree = (items, parentId, newReply) => (
+  items.map((item) => {
     if (item.id === parentId) {
       return {
         ...item,
@@ -78,22 +99,29 @@ const appendReplyToTree = (items, parentId, newReply) => {
 
     return {
       ...item,
-      replies: appendReplyToTree(item.replies || [], parentId, newReply)
+      replies: appendReplyToTree(
+        item.replies || [],
+        parentId,
+        newReply
+      )
     };
-  });
-};
+  })
+);
 
-const removeCommentFromTree = (items, targetId) => {
-  return items
-    .filter(item => item.id !== targetId)
-    .map(item => ({
+const removeCommentFromTree = (items, targetId) => (
+  items
+    .filter((item) => item.id !== targetId)
+    .map((item) => ({
       ...item,
-      replies: removeCommentFromTree(item.replies || [], targetId)
-    }));
-};
+      replies: removeCommentFromTree(
+        item.replies || [],
+        targetId
+      )
+    }))
+);
 
 // ==================================================
-// RECURSIVE COMMENT COMPONENT
+// COMMENT THREAD
 // ==================================================
 
 const CommentThread = ({
@@ -135,108 +163,95 @@ const CommentThread = ({
   const isSubmittingReply = replySubmittingId === comment.id;
 
   const replies = comment.replies || [];
-  const [showReplies, setShowReplies] = useState(true);
 
   const authorName = comment.author?.name || 'Community member';
 
   const indentation = Math.min(depth, 5) * 18;
 
-  return (
+  const [showReplies, setShowReplies] = useState(true);
 
+  return (
     <div
-      className="comment-thread"
+      className={`sv-comment-thread ${
+        depth > 0 ? 'sv-comment-thread--nested' : ''
+      }`}
       style={{
         marginLeft: `${indentation}px`,
-        borderLeft: depth > 0 ? '3px solid var(--saffron)' : 'none',
-        paddingLeft: depth > 0 ? '14px' : '0',
-        marginTop: '14px'
+        '--comment-depth': depth
       }}
     >
 
-      <article className="indian-border p-3 p-md-4 mb-2">
+      <article className="sv-comment-card">
 
         {/* AUTHOR */}
 
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div className="sv-comment-card__header">
 
-          <div className="d-flex align-items-center gap-2">
+          <div className="sv-comment-author">
 
             {comment.author?.profileImage ? (
-
               <img
                 src={comment.author.profileImage}
                 alt={authorName}
-                width="38"
-                height="38"
-                className="rounded-circle"
-                style={{ objectFit: 'cover' }}
+                width="40"
+                height="40"
+                className="sv-comment-avatar-image"
               />
-
             ) : (
-
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center"
-                style={{
-                  width: '38px',
-                  height: '38px',
-                  background: 'var(--silk-cream)',
-                  color: 'var(--peacock-blue)',
-                  fontWeight: 'bold'
-                }}
-              >
+              <div className="sv-comment-avatar">
                 {authorName.charAt(0).toUpperCase()}
               </div>
-
             )}
 
-            <div>
-
+            <div className="sv-comment-author__details">
               <strong>{authorName}</strong>
 
-              {depth > 0 && (
-                <small className="d-block text-muted">
-                  Reply
-                </small>
-              )}
-
+              {depth > 0 && <span>Reply</span>}
             </div>
 
           </div>
 
-          <small className="text-muted">
+          <time dateTime={comment.createdAt}>
             {formatDate(comment.createdAt)}
-          </small>
+          </time>
 
         </div>
 
-        {/* CONTENT OR EDIT FORM */}
+        {/* COMMENT CONTENT OR EDIT FORM */}
 
         {isEditing ? (
 
-          <form onSubmit={e => onSaveEdit(e, comment.id)}>
+          <form
+            onSubmit={(event) => onSaveEdit(event, comment.id)}
+            className="sv-comment-edit-form"
+          >
+
+            <label htmlFor={`edit-comment-${comment.id}`}>
+              Edit your comment
+            </label>
 
             <textarea
-              className="form-control mb-3"
+              id={`edit-comment-${comment.id}`}
               rows="4"
               value={editingText}
-              onChange={e => onEditTextChange(e.target.value)}
+              onChange={(event) => onEditTextChange(event.target.value)}
               disabled={isSaving}
               required
             />
 
-            <div className="d-flex gap-2">
+            <div className="sv-comment-form-actions">
 
               <button
                 type="submit"
-                className="btn btn-primary btn-sm"
+                className="sv-small-button sv-small-button--primary"
                 disabled={isSaving}
               >
-                {isSaving ? 'Saving...' : 'Save Changes'}
+                {isSaving ? 'Saving...' : 'Save changes'}
               </button>
 
               <button
                 type="button"
-                className="btn btn-outline-secondary btn-sm"
+                className="sv-small-button sv-small-button--secondary"
                 onClick={onCancelEdit}
                 disabled={isSaving}
               >
@@ -249,81 +264,74 @@ const CommentThread = ({
 
         ) : (
 
-          <p
-            className="mb-3"
-            style={{
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
-              lineHeight: '1.7'
-            }}
-          >
+          <p className="sv-comment-card__content">
             {comment.content}
           </p>
 
         )}
 
-        {/* ACTIONS */}
+        {/* COMMENT ACTIONS */}
 
         {!isEditing && (
 
-          <div className="d-flex flex-wrap align-items-center gap-2">
+          <div className="sv-comment-actions">
 
             <button
               type="button"
-              className={`btn btn-sm ${
-                comment.hasUpvoted ? 'btn-primary' : 'btn-outline-primary'
+              className={`sv-small-button ${
+                comment.hasUpvoted
+                  ? 'sv-small-button--voted'
+                  : 'sv-small-button--secondary'
               }`}
               onClick={() => onVote(comment.id)}
               disabled={isVoting}
               aria-pressed={comment.hasUpvoted}
             >
-
-              <i
-                className={`bi ${
-                  comment.hasUpvoted
-                    ? 'bi-hand-thumbs-up-fill'
-                    : 'bi-hand-thumbs-up'
-                } me-1`}
-              ></i>
+              <i className={`bi ${
+                comment.hasUpvoted
+                  ? 'bi-hand-thumbs-up-fill'
+                  : 'bi-hand-thumbs-up'
+              }`} />
 
               {isVoting ? 'Updating...' : comment.upvotes ?? 0}
-
             </button>
 
             <button
               type="button"
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => isReplying ? onCancelReply() : onReply(comment.id)}
+              className="sv-small-button sv-small-button--secondary"
+              onClick={() => (
+                isReplying ? onCancelReply() : onReply(comment.id)
+              )}
               disabled={Boolean(replyingToId && !isReplying)}
             >
-              <i className="bi bi-reply me-1"></i>
-              {isReplying ? 'Cancel Reply' : 'Reply'}
+              <i className="bi bi-reply" />
+              {isReplying ? 'Cancel reply' : 'Reply'}
             </button>
 
             {isOwner && (
-
               <>
+
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-secondary"
+                  className="sv-small-button sv-small-button--secondary"
                   onClick={() => onEdit(comment)}
                   disabled={isDeleting || isVoting}
                 >
-                  <i className="bi bi-pencil me-1"></i>
+                  <i className="bi bi-pencil" />
                   Edit
                 </button>
 
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-danger"
+                  className="sv-small-button sv-small-button--danger"
                   onClick={() => onDelete(comment.id)}
                   disabled={isDeleting}
                 >
-                  <i className="bi bi-trash me-1"></i>
+                  <i className="bi bi-trash" />
                   {isDeleting ? 'Deleting...' : 'Delete'}
                 </button>
-              </>
 
+              </>
             )}
 
           </div>
@@ -335,38 +343,37 @@ const CommentThread = ({
         {isReplying && (
 
           <form
-            onSubmit={e => onSubmitReply(e, comment.id)}
-            className="mt-3 p-3 rounded"
-            style={{ background: 'var(--silk-cream)' }}
+            onSubmit={(event) => onSubmitReply(event, comment.id)}
+            className="sv-inline-reply-form"
           >
 
-            <label className="form-label fw-semibold">
-              Write your reply
+            <label htmlFor={`reply-${comment.id}`}>
+              Reply to {authorName}
             </label>
 
             <textarea
-              className="form-control mb-2"
+              id={`reply-${comment.id}`}
               rows="3"
               value={replyText}
-              onChange={e => onReplyTextChange(e.target.value)}
-              placeholder={`Reply to ${authorName}...`}
+              onChange={(event) => onReplyTextChange(event.target.value)}
+              placeholder="Write a thoughtful response..."
               disabled={isSubmittingReply}
               required
             />
 
-            <div className="d-flex gap-2">
+            <div className="sv-comment-form-actions">
 
               <button
                 type="submit"
-                className="btn btn-primary btn-sm"
+                className="sv-small-button sv-small-button--primary"
                 disabled={isSubmittingReply}
               >
-                {isSubmittingReply ? 'Posting...' : 'Post Reply'}
+                {isSubmittingReply ? 'Posting...' : 'Post reply'}
               </button>
 
               <button
                 type="button"
-                className="btn btn-outline-secondary btn-sm"
+                className="sv-small-button sv-small-button--secondary"
                 onClick={onCancelReply}
                 disabled={isSubmittingReply}
               >
@@ -381,67 +388,59 @@ const CommentThread = ({
 
       </article>
 
-      {/* CHILD COMMENTS */}
+      {/* SHOW / HIDE REPLIES */}
 
+      {replies.length > 0 && (
+        <button
+          type="button"
+          className="sv-replies-toggle"
+          onClick={() => setShowReplies((previous) => !previous)}
+          aria-expanded={showReplies}
+        >
+          <i className={`bi ${
+            showReplies ? 'bi-chevron-up' : 'bi-chevron-down'
+          }`} />
 
-{/* SHOW / HIDE REPLIES */}
+          {showReplies
+            ? `Hide ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}`
+            : `Show ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}`}
+        </button>
+      )}
 
-{replies.length > 0 && (
-  <button
-    type="button"
-    className="btn btn-sm btn-outline-secondary mt-2 mb-2"
-    onClick={() => setShowReplies(previous => !previous)}
-    aria-expanded={showReplies}
-  >
-    <i
-      className={`bi ${
-        showReplies ? 'bi-chevron-up' : 'bi-chevron-down'
-      } me-2`}
-    />
+      {/* RECURSIVE NESTED COMMENTS */}
 
-    {showReplies
-      ? `Hide ${replies.length} ${
-          replies.length === 1 ? 'reply' : 'replies'
-        }`
-      : `Show ${replies.length} ${
-          replies.length === 1 ? 'reply' : 'replies'
-        }`}
-  </button>
-)}
+      {showReplies && replies.length > 0 && (
+        <div className="sv-nested-replies">
 
-{/* NESTED CHILD COMMENTS */}
+          {replies.map((reply) => (
+            <CommentThread
+              key={reply.id}
+              comment={reply}
+              depth={depth + 1}
+              currentUserId={currentUserId}
+              votingCommentIds={votingCommentIds}
+              editingCommentId={editingCommentId}
+              editingText={editingText}
+              savingComment={savingComment}
+              deletingCommentId={deletingCommentId}
+              replyingToId={replyingToId}
+              replyText={replyText}
+              replySubmittingId={replySubmittingId}
+              onVote={onVote}
+              onEdit={onEdit}
+              onEditTextChange={onEditTextChange}
+              onSaveEdit={onSaveEdit}
+              onCancelEdit={onCancelEdit}
+              onDelete={onDelete}
+              onReply={onReply}
+              onReplyTextChange={onReplyTextChange}
+              onSubmitReply={onSubmitReply}
+              onCancelReply={onCancelReply}
+            />
+          ))}
 
-{showReplies && replies.length > 0 && (
-  <div className="nested-replies">
-    {replies.map(reply => (
-      <CommentThread
-        key={reply.id}
-        comment={reply}
-        depth={depth + 1}
-        currentUserId={currentUserId}
-        votingCommentIds={votingCommentIds}
-        editingCommentId={editingCommentId}
-        editingText={editingText}
-        savingComment={savingComment}
-        deletingCommentId={deletingCommentId}
-        replyingToId={replyingToId}
-        replyText={replyText}
-        replySubmittingId={replySubmittingId}
-        onVote={onVote}
-        onEdit={onEdit}
-        onEditTextChange={onEditTextChange}
-        onSaveEdit={onSaveEdit}
-        onCancelEdit={onCancelEdit}
-        onDelete={onDelete}
-        onReply={onReply}
-        onReplyTextChange={onReplyTextChange}
-        onSubmitReply={onSubmitReply}
-        onCancelReply={onCancelReply}
-      />
-    ))}
-  </div>
-)}
-
+        </div>
+      )}
 
     </div>
   );
@@ -463,7 +462,16 @@ const PostDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Voting
+  // Post editing
+  const [isEditingPost, setIsEditingPost] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState('philosophy');
+  const [editContent, setEditContent] = useState('');
+  const [postSaving, setPostSaving] = useState(false);
+  const [postEditError, setPostEditError] = useState('');
+  const [postEditSuccess, setPostEditSuccess] = useState('');
+
+  // Post voting
   const [voteLoading, setVoteLoading] = useState(false);
   const [voteError, setVoteError] = useState('');
 
@@ -477,12 +485,12 @@ const PostDetail = () => {
   const [commentError, setCommentError] = useState('');
   const [commentSuccess, setCommentSuccess] = useState('');
 
-  // Editing
+  // Comment editing
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [editingText, setEditingText] = useState('');
   const [savingComment, setSavingComment] = useState(false);
 
-  // Deleting
+  // Comment deletion
   const [deletingCommentId, setDeletingCommentId] = useState(null);
   const [actionError, setActionError] = useState('');
 
@@ -502,9 +510,18 @@ const PostDetail = () => {
   const currentUser = getStoredUser();
   const currentUserId = currentUser?.id;
 
-  // ------------------------------------------------
+  const isAuthenticated = Boolean(localStorage.getItem('token'));
+
+  // Only the author of this post can edit it.
+  const isPostOwner = Boolean(
+    currentUserId &&
+    post?.author?.id &&
+    String(currentUserId) === String(post.author.id)
+  );
+
+  // ==================================================
   // FETCH POST
-  // ------------------------------------------------
+  // ==================================================
 
   useEffect(() => {
     let active = true;
@@ -512,6 +529,10 @@ const PostDetail = () => {
     const fetchPost = async () => {
       setLoading(true);
       setError('');
+
+      setIsEditingPost(false);
+      setPostEditError('');
+      setPostEditSuccess('');
 
       const [postResult, relatedResult] = await Promise.allSettled([
         postService.getPostById(id),
@@ -534,6 +555,8 @@ const PostDetail = () => {
       if (!fetchedPost?.id) {
         setError('Post not found.');
         setPost(null);
+        setComments([]);
+        setRelatedPosts([]);
         setLoading(false);
         return;
       }
@@ -552,10 +575,12 @@ const PostDetail = () => {
         const allPosts = relatedResult.value.data.posts || [];
 
         setRelatedPosts(
-          allPosts.filter(item =>
-            item.id !== fetchedPost.id &&
-            item.category === fetchedPost.category
-          ).slice(0, 5)
+          allPosts
+            .filter((item) =>
+              item.id !== fetchedPost.id &&
+              item.category === fetchedPost.category
+            )
+            .slice(0, 5)
         );
       } else {
         setRelatedPosts([]);
@@ -569,11 +594,12 @@ const PostDetail = () => {
     return () => {
       active = false;
     };
+
   }, [id]);
 
-  // ------------------------------------------------
-  // FETCH BOOKMARK STATUS FROM TIDB
-  // ------------------------------------------------
+  // ==================================================
+  // FETCH BOOKMARK STATUS
+  // ==================================================
 
   useEffect(() => {
     let active = true;
@@ -588,12 +614,11 @@ const PostDetail = () => {
 
       try {
         const response = await savedPostService.getSavedPosts();
-
         const saved = response.data.savedPosts || [];
 
         if (active) {
           setIsSaved(
-            saved.some(item => String(item.id) === String(id))
+            saved.some((item) => String(item.id) === String(id))
           );
         }
 
@@ -613,11 +638,113 @@ const PostDetail = () => {
     return () => {
       active = false;
     };
+
   }, [id]);
 
-  // ------------------------------------------------
+  // ==================================================
+  // START EDITING POST
+  // ==================================================
+
+  const handleStartPostEdit = () => {
+    if (!isPostOwner || !post) return;
+
+    setEditTitle(post.title || '');
+    setEditCategory(post.category || 'philosophy');
+    setEditContent(post.content || '');
+
+    setPostEditError('');
+    setPostEditSuccess('');
+    setIsEditingPost(true);
+  };
+
+  // ==================================================
+  // CANCEL POST EDIT
+  // ==================================================
+
+  const handleCancelPostEdit = () => {
+    if (postSaving) return;
+
+    setIsEditingPost(false);
+    setEditTitle('');
+    setEditCategory('philosophy');
+    setEditContent('');
+    setPostEditError('');
+  };
+
+  // ==================================================
+  // SAVE POST EDIT
+  // ==================================================
+
+  const handleSavePostEdit = async (event) => {
+    event.preventDefault();
+
+    if (!isPostOwner || !post || postSaving) return;
+
+    const cleanTitle = editTitle.trim();
+    const cleanContent = editContent.trim();
+
+    if (!cleanTitle || !cleanContent) {
+      setPostEditError('Title and content are required.');
+      return;
+    }
+
+    if (cleanTitle.length < 5) {
+      setPostEditError('The title must contain at least 5 characters.');
+      return;
+    }
+
+    if (cleanContent.length < 20) {
+      setPostEditError('The content must contain at least 20 characters.');
+      return;
+    }
+
+    if (!localStorage.getItem('token')) {
+      navigate('/login');
+      return;
+    }
+
+    setPostSaving(true);
+    setPostEditError('');
+    setPostEditSuccess('');
+
+    try {
+      const response = await postService.updatePost(post.id, {
+        title: cleanTitle,
+        content: cleanContent,
+        category: editCategory
+      });
+
+      const updatedPost = response.data;
+
+      if (!updatedPost?.id) {
+        throw new Error('The server did not confirm the post update.');
+      }
+
+      // Update the displayed post immediately.
+      setPost((previous) => ({
+        ...previous,
+        ...updatedPost,
+        title: updatedPost.title || cleanTitle,
+        content: updatedPost.content || cleanContent,
+        category: updatedPost.category || editCategory,
+        upvotes: previous.upvotes,
+        hasUpvoted: previous.hasUpvoted
+      }));
+
+      setIsEditingPost(false);
+      setPostEditSuccess('Your post has been updated successfully!');
+
+    } catch (err) {
+      console.error('Post update failed:', err);
+      setPostEditError(getErrorMessage(err));
+    } finally {
+      setPostSaving(false);
+    }
+  };
+
+  // ==================================================
   // TOGGLE POST VOTE
-  // ------------------------------------------------
+  // ==================================================
 
   const handleTogglePostVote = async () => {
     if (!post || voteLoading) return;
@@ -642,7 +769,7 @@ const PostDetail = () => {
         throw new Error('Invalid voting response.');
       }
 
-      setPost(previous => ({
+      setPost((previous) => ({
         ...previous,
         upvotes,
         hasUpvoted
@@ -655,9 +782,9 @@ const PostDetail = () => {
     }
   };
 
-  // ------------------------------------------------
+  // ==================================================
   // TOGGLE COMMENT VOTE
-  // ------------------------------------------------
+  // ==================================================
 
   const handleToggleCommentVote = async (commentId) => {
     if (votingCommentIds.has(commentId)) return;
@@ -669,7 +796,7 @@ const PostDetail = () => {
 
     setVoteError('');
 
-    setVotingCommentIds(previous => {
+    setVotingCommentIds((previous) => {
       const next = new Set(previous);
       next.add(commentId);
       return next;
@@ -687,8 +814,8 @@ const PostDetail = () => {
         throw new Error('Invalid comment voting response.');
       }
 
-      setComments(previous =>
-        updateCommentTree(previous, commentId, comment => ({
+      setComments((previous) =>
+        updateCommentTree(previous, commentId, (comment) => ({
           ...comment,
           upvotes,
           hasUpvoted
@@ -698,7 +825,7 @@ const PostDetail = () => {
     } catch (err) {
       setVoteError(getErrorMessage(err));
     } finally {
-      setVotingCommentIds(previous => {
+      setVotingCommentIds((previous) => {
         const next = new Set(previous);
         next.delete(commentId);
         return next;
@@ -706,12 +833,12 @@ const PostDetail = () => {
     }
   };
 
-  // ------------------------------------------------
+  // ==================================================
   // CREATE ROOT COMMENT
-  // ------------------------------------------------
+  // ==================================================
 
-  const handleCommentSubmit = async (e) => {
-    e.preventDefault();
+  const handleCommentSubmit = async (event) => {
+    event.preventDefault();
 
     setCommentError('');
     setCommentSuccess('');
@@ -742,7 +869,7 @@ const PostDetail = () => {
         throw new Error('Server did not confirm comment creation.');
       }
 
-      setComments(previous => [
+      setComments((previous) => [
         normalizeComment({
           ...newComment,
           replies: []
@@ -760,9 +887,9 @@ const PostDetail = () => {
     }
   };
 
-  // ------------------------------------------------
+  // ==================================================
   // NESTED REPLIES
-  // ------------------------------------------------
+  // ==================================================
 
   const handleOpenReply = (commentId) => {
     if (!localStorage.getItem('token')) {
@@ -780,8 +907,8 @@ const PostDetail = () => {
     setReplyText('');
   };
 
-  const handleSubmitReply = async (e, parentId) => {
-    e.preventDefault();
+  const handleSubmitReply = async (event, parentId) => {
+    event.preventDefault();
 
     const content = replyText.trim();
 
@@ -816,7 +943,7 @@ const PostDetail = () => {
         replies: []
       });
 
-      setComments(previous =>
+      setComments((previous) =>
         appendReplyToTree(previous, parentId, normalizedReply)
       );
 
@@ -831,21 +958,21 @@ const PostDetail = () => {
     }
   };
 
-  // ------------------------------------------------
+  // ==================================================
   // COMMENT OWNERSHIP
-  // ------------------------------------------------
+  // ==================================================
 
-  const canManageComment = (comment) => {
-    return Boolean(
+  const canManageComment = (comment) => (
+    Boolean(
       currentUserId &&
       comment.author?.id &&
       String(currentUserId) === String(comment.author.id)
-    );
-  };
+    )
+  );
 
-  // ------------------------------------------------
+  // ==================================================
   // EDIT COMMENT
-  // ------------------------------------------------
+  // ==================================================
 
   const handleStartEdit = (comment) => {
     if (!canManageComment(comment)) return;
@@ -862,8 +989,8 @@ const PostDetail = () => {
     setActionError('');
   };
 
-  const handleSaveEdit = async (e, commentId) => {
-    e.preventDefault();
+  const handleSaveEdit = async (event, commentId) => {
+    event.preventDefault();
 
     const content = editingText.trim();
 
@@ -892,8 +1019,8 @@ const PostDetail = () => {
         throw new Error('Server did not confirm the update.');
       }
 
-      setComments(previous =>
-        updateCommentTree(previous, commentId, comment => ({
+      setComments((previous) =>
+        updateCommentTree(previous, commentId, (comment) => ({
           ...comment,
           ...updatedComment,
           replies: comment.replies || []
@@ -911,9 +1038,9 @@ const PostDetail = () => {
     }
   };
 
-  // ------------------------------------------------
-  // DELETE COMMENT AND ITS REPLIES
-  // ------------------------------------------------
+  // ==================================================
+  // DELETE COMMENT AND NESTED REPLIES
+  // ==================================================
 
   const handleDeleteComment = async (commentId) => {
     if (!localStorage.getItem('token')) {
@@ -934,7 +1061,7 @@ const PostDetail = () => {
     try {
       await commentService.deleteComment(commentId);
 
-      setComments(previous =>
+      setComments((previous) =>
         removeCommentFromTree(previous, commentId)
       );
 
@@ -957,9 +1084,9 @@ const PostDetail = () => {
     }
   };
 
-  // ------------------------------------------------
+  // ==================================================
   // PERSISTENT BOOKMARK TOGGLE
-  // ------------------------------------------------
+  // ==================================================
 
   const handleToggleSave = async () => {
     if (!post || bookmarkLoading) return;
@@ -983,33 +1110,37 @@ const PostDetail = () => {
 
     } catch (err) {
       console.error('Bookmark operation failed:', err);
-
-      setBookmarkError(
-        getErrorMessage(err)
-      );
+      setBookmarkError(getErrorMessage(err));
     } finally {
       setBookmarkLoading(false);
     }
   };
 
-  // ------------------------------------------------
+  // ==================================================
   // SHARE POST
-  // ------------------------------------------------
+  // ==================================================
 
   const handleShare = async () => {
+    if (!post) return;
+
     const shareData = {
       title: post.title,
       text: `Read this discussion on SabhaVerse: ${post.title}`,
       url: window.location.href
     };
 
+    setShareMessage('');
+
     try {
       if (navigator.share) {
         await navigator.share(shareData);
-      } else {
+      } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareData.url);
-        setShareMessage('Post link copied!');
+        setShareMessage('Post link copied to clipboard!');
+      } else {
+        setShareMessage('Sharing is not available in this browser.');
       }
+
     } catch (err) {
       if (err.name !== 'AbortError') {
         setShareMessage('Unable to share this post.');
@@ -1023,20 +1154,14 @@ const PostDetail = () => {
 
   if (loading) {
     return (
-      <div className="container py-5 text-center">
+      <div className="sv-post-detail">
+        <div className="sv-post-loading">
+          <div className="spinner-border" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
 
-        <div
-          className="spinner-border"
-          role="status"
-          style={{ color: 'var(--peacock-blue)' }}
-        >
-          <span className="visually-hidden">Loading...</span>
+          <p>Preparing the discussion...</p>
         </div>
-
-        <p className="text-muted mt-3">
-          Loading discussion...
-        </p>
-
       </div>
     );
   }
@@ -1047,16 +1172,27 @@ const PostDetail = () => {
 
   if (error || !post) {
     return (
-      <div className="container py-5">
+      <div className="sv-post-detail">
+        <div className="sv-post-container">
 
-        <div className="alert alert-danger">
-          {error || 'Post not found.'}
+          <div className="sv-post-error">
+
+            <span>
+              <i className="bi bi-exclamation-circle" />
+            </span>
+
+            <h2>We couldn't open this discussion</h2>
+
+            <p>{error || 'Post not found.'}</p>
+
+            <Link to="/posts" className="sv-post-button">
+              <i className="bi bi-arrow-left" />
+              Back to discussions
+            </Link>
+
+          </div>
+
         </div>
-
-        <Link to="/posts" className="btn btn-primary">
-          Back to Discussions
-        </Link>
-
       </div>
     );
   }
@@ -1073,416 +1209,671 @@ const PostDetail = () => {
   // ==================================================
 
   return (
+    <div className="sv-post-detail">
 
-    <div className="container py-5">
+      <div className="sv-post-container">
 
-      <div className="row">
+        {/* BREADCRUMB */}
 
-        {/* ==========================================
-            MAIN POST
-        ========================================== */}
+        <div className="sv-post-breadcrumb">
 
-        <div className="col-lg-8">
+          <Link to="/posts">
+            <i className="bi bi-arrow-left" />
+            All discussions
+          </Link>
 
-          {/* HEADER */}
+          <span>/</span>
 
-          <div className="mb-4">
+          <Link
+            to={`/category/${(post.category || 'general').toLowerCase()}`}
+          >
+            {post.category || 'General'}
+          </Link>
 
-            <div className="d-flex align-items-center mb-3 flex-wrap gap-2">
+        </div>
 
-              <Link
-                to={`/category/${(post.category || 'general').toLowerCase()}`}
-                className="badge text-decoration-none"
-                style={{
-                  backgroundColor: 'var(--saffron)',
-                  color: 'white'
-                }}
-              >
-                {post.category || 'General'}
-              </Link>
+        <div className="sv-post-layout">
 
-              <span className="text-muted">
-                {formatDate(post.createdAt)}
-              </span>
+          {/* ==========================================
+              MAIN POST CONTENT
+          ========================================== */}
 
-            </div>
+          <main className="sv-post-main">
 
-            <h1 style={{ color: 'var(--peacock-blue)' }}>
-              {post.title}
-            </h1>
+            {/* POST HEADER */}
 
-            <div className="d-flex align-items-center gap-3 mt-3">
+            <header className="sv-post-header">
 
-              {post.author?.profileImage ? (
+              <div className="sv-post-header__meta">
 
-                <img
-                  src={post.author.profileImage}
-                  alt={authorName}
-                  width="44"
-                  height="44"
-                  className="rounded-circle"
-                  style={{ objectFit: 'cover' }}
-                />
-
-              ) : (
-
-                <div
-                  className="rounded-circle d-flex align-items-center justify-content-center"
-                  style={{
-                    width: '44px',
-                    height: '44px',
-                    background: 'var(--silk-cream)',
-                    color: 'var(--peacock-blue)',
-                    fontWeight: 'bold'
-                  }}
+                <Link
+                  to={`/category/${(post.category || 'general').toLowerCase()}`}
+                  className="sv-post-category"
                 >
-                  {authorName.charAt(0).toUpperCase()}
-                </div>
+                  {post.category || 'General'}
+                </Link>
 
-              )}
-
-              <div>
-
-                <strong style={{ color: 'var(--peacock-blue)' }}>
-                  {authorName}
-                </strong>
-
-                <div className="small text-muted">
-                  Contributor
-                  {typeof post.author?.reputation === 'number' &&
-                    ` · Reputation: ${post.author.reputation}`}
-                </div>
+                <time dateTime={post.createdAt}>
+                  {formatDate(post.createdAt)}
+                </time>
 
               </div>
 
-            </div>
-
-          </div>
-
-          {/* POST BODY */}
-
-          <article className="indian-border mb-4">
-
-            <div
-              className="sabha-card-body"
-              style={{
-                whiteSpace: 'pre-wrap',
-                overflowWrap: 'anywhere',
-                lineHeight: '1.8',
-                fontSize: '1.05rem'
-              }}
-            >
-              {post.content}
-            </div>
-
-          </article>
-
-          {/* POST ACTION ERRORS */}
-
-          {voteError && (
-            <div className="alert alert-danger">
-              {voteError}
-            </div>
-          )}
-
-          {bookmarkError && (
-            <div className="alert alert-danger">
-              {bookmarkError}
-            </div>
-          )}
-
-          {/* POST ACTIONS */}
-
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-5">
-
-            <div className="d-flex gap-2 flex-wrap">
-
-              {/* UPVOTE */}
-
-              <button
-                type="button"
-                className={`btn ${
-                  post.hasUpvoted
-                    ? 'btn-primary'
-                    : 'btn-outline-primary'
-                }`}
-                onClick={handleTogglePostVote}
-                disabled={voteLoading}
-                aria-pressed={post.hasUpvoted}
-              >
-
-                <i
-                  className={`bi ${
-                    post.hasUpvoted
-                      ? 'bi-hand-thumbs-up-fill'
-                      : 'bi-hand-thumbs-up'
-                  } me-1`}
-                ></i>
-
-                {voteLoading
-                  ? 'Updating...'
-                  : `${post.upvotes ?? 0} Upvotes`}
-
-              </button>
-
-              {/* DATABASE BOOKMARK */}
-
-              <button
-                type="button"
-                className={`btn ${
-                  isSaved
-                    ? 'btn-secondary'
-                    : 'btn-outline-secondary'
-                }`}
-                onClick={handleToggleSave}
-                disabled={bookmarkLoading}
-                aria-pressed={isSaved}
-              >
-
-                <i
-                  className={`bi ${
-                    isSaved
-                      ? 'bi-bookmark-fill'
-                      : 'bi-bookmark'
-                  } me-1`}
-                ></i>
-
-                {bookmarkLoading
-                  ? 'Updating...'
-                  : isSaved ? 'Saved' : 'Save'}
-
-              </button>
-
-            </div>
-
-            {/* SHARE */}
-
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={handleShare}
-            >
-              <i className="bi bi-share me-1"></i>
-              Share
-            </button>
-
-          </div>
-
-          {shareMessage && (
-            <p className="small text-success">
-              {shareMessage}
-            </p>
-          )}
-
-          {/* ==========================================
-              COMMUNITY DISCUSSION
-          ========================================== */}
-
-          <section className="mb-5">
-
-            <div className="d-flex justify-content-between align-items-center mb-4">
-
-              <h3 className="mb-0">
-                Community Discussion
-              </h3>
-
-              <span className="badge bg-secondary">
-                {totalComments} comments
+              <span className="sv-post-eyebrow">
+                <i className="bi bi-journal-text" />
+                From the SabhaVerse community
               </span>
 
-            </div>
+              <h1>{post.title}</h1>
 
-            {/* ROOT COMMENT FORM */}
+              <div className="sv-post-author">
 
-            {localStorage.getItem('token') ? (
+                {post.author?.profileImage ? (
+                  <img
+                    src={post.author.profileImage}
+                    alt={authorName}
+                    width="46"
+                    height="46"
+                    className="sv-post-author__image"
+                  />
+                ) : (
+                  <div className="sv-post-author__avatar">
+                    {authorName.charAt(0).toUpperCase()}
+                  </div>
+                )}
+
+                <div className="sv-post-author__details">
+                  <strong>{authorName}</strong>
+
+                  <span>
+                    Contributor
+
+                    {typeof post.author?.reputation === 'number' &&
+                      ` · Reputation: ${post.author.reputation}`}
+                  </span>
+                </div>
+
+                <span className="sv-post-author__label">
+                  <i className="bi bi-patch-check" />
+                  Community contribution
+                </span>
+
+              </div>
+
+              {/* AUTHOR-ONLY EDIT BUTTON */}
+
+              {isPostOwner && !isEditingPost && (
+                <div className="sv-post-owner-actions">
+
+                  <span>
+                    <i className="bi bi-person-check" />
+                    Your post
+                  </span>
+
+                  <button
+                    type="button"
+                    className="sv-post-edit-trigger"
+                    onClick={handleStartPostEdit}
+                  >
+                    <i className="bi bi-pencil-square" />
+                    Edit post
+                  </button>
+
+                </div>
+              )}
+
+            </header>
+
+            {/* POST EDIT SUCCESS */}
+
+            {postEditSuccess && (
+              <div className="sv-post-success" role="status">
+                <i className="bi bi-check-circle" />
+                {postEditSuccess}
+              </div>
+            )}
+
+            {/* ==========================================
+                EDIT POST FORM
+            ========================================== */}
+
+            {isEditingPost ? (
 
               <form
-                onSubmit={handleCommentSubmit}
-                className="indian-border p-4 mb-4"
+                onSubmit={handleSavePostEdit}
+                className="sv-post-edit-form"
               >
 
-                <h5 className="mb-3">
-                  Share your thoughts
-                </h5>
+                <div className="sv-post-edit-form__heading">
 
-                {commentError && (
-                  <div className="alert alert-danger">
-                    {commentError}
+                  <span>
+                    <i className="bi bi-pencil-square" />
+                  </span>
+
+                  <div>
+                    <small>Author controls</small>
+                    <h2>Edit your discussion</h2>
+                  </div>
+
+                </div>
+
+                {postEditError && (
+                  <div className="sv-post-alert" role="alert">
+                    <i className="bi bi-exclamation-circle" />
+                    {postEditError}
                   </div>
                 )}
 
-                {commentSuccess && (
-                  <div className="alert alert-success">
-                    {commentSuccess}
+                <div className="sv-post-edit-field">
+
+                  <div className="sv-post-edit-field__label">
+                    <label htmlFor="sv-edit-post-title">
+                      Post title
+                    </label>
+
+                    <span>{editTitle.length} characters</span>
                   </div>
-                )}
 
-                <textarea
-                  className="form-control mb-3"
-                  rows="4"
-                  value={commentText}
-                  onChange={e => setCommentText(e.target.value)}
-                  placeholder="Add a thoughtful comment to this discussion..."
-                  disabled={submitting}
-                  required
-                />
+                  <input
+                    id="sv-edit-post-title"
+                    type="text"
+                    value={editTitle}
+                    onChange={(event) => setEditTitle(event.target.value)}
+                    required
+                    disabled={postSaving}
+                  />
 
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting}
-                >
-                  {submitting ? 'Publishing...' : 'Post Comment'}
-                </button>
+                </div>
+
+                <div className="sv-post-edit-field">
+
+                  <label htmlFor="sv-edit-post-category">
+                    Category
+                  </label>
+
+                  <select
+                    id="sv-edit-post-category"
+                    value={editCategory}
+                    onChange={(event) => setEditCategory(event.target.value)}
+                    required
+                    disabled={postSaving}
+                  >
+                    {POST_CATEGORIES.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+
+                </div>
+
+                <div className="sv-post-edit-field">
+
+                  <div className="sv-post-edit-field__label">
+                    <label htmlFor="sv-edit-post-content">
+                      Post content
+                    </label>
+
+                    <span>{editContent.length} characters</span>
+                  </div>
+
+                  <textarea
+                    id="sv-edit-post-content"
+                    rows="12"
+                    value={editContent}
+                    onChange={(event) => setEditContent(event.target.value)}
+                    required
+                    disabled={postSaving}
+                  />
+
+                </div>
+
+                <div className="sv-post-edit-form__footer">
+
+                  <span>
+                    <i className="bi bi-shield-check" />
+                    Only you can edit this contribution.
+                  </span>
+
+                  <div>
+
+                    <button
+                      type="button"
+                      className="sv-post-edit-cancel"
+                      onClick={handleCancelPostEdit}
+                      disabled={postSaving}
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="sv-post-button"
+                      disabled={
+                        postSaving ||
+                        !editTitle.trim() ||
+                        !editContent.trim()
+                      }
+                    >
+                      {postSaving ? (
+                        <>
+                          <span className="spinner-border spinner-border-sm" />
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <i className="bi bi-check2" />
+                          Save changes
+                        </>
+                      )}
+                    </button>
+
+                  </div>
+
+                </div>
 
               </form>
 
             ) : (
 
-              <div className="indian-border p-4 mb-4 text-center">
+              /* ==========================================
+                  NORMAL POST CONTENT
+              ========================================== */
 
-                <p>Join the conversation by signing in.</p>
+              <article className="sv-post-content">
 
-                <Link to="/login" className="btn btn-primary">
-                  Login to Comment
-                </Link>
+                <div className="sv-post-content__label">
+                  The discussion
+                </div>
 
-              </div>
+                <div className="sv-post-content__text">
+                  {post.content}
+                </div>
+
+              </article>
 
             )}
 
-            {actionError && (
-              <div className="alert alert-danger">
-                {actionError}
+            {/* POST ACTION ERRORS */}
+
+            {(voteError || bookmarkError) && (
+              <div className="sv-post-alert" role="alert">
+                <i className="bi bi-exclamation-circle" />
+                {voteError || bookmarkError}
               </div>
             )}
 
-            {/* COMMENT TREE */}
+            {/* POST ACTIONS */}
 
-            {comments.length === 0 ? (
+            {!isEditingPost && (
+              <div className="sv-post-actions">
 
-              <div className="indian-border p-4 text-center">
+                <div className="sv-post-actions__primary">
 
-                <i className="bi bi-chat-square-text display-4 text-muted"></i>
+                  {/* UPVOTE */}
 
-                <h5 className="mt-3">
-                  Be the first to comment!
-                </h5>
+                  <button
+                    type="button"
+                    className={`sv-post-action-button ${
+                      post.hasUpvoted ? 'is-active' : ''
+                    }`}
+                    onClick={handleTogglePostVote}
+                    disabled={voteLoading}
+                    aria-pressed={post.hasUpvoted}
+                  >
+                    <i className={`bi ${
+                      post.hasUpvoted
+                        ? 'bi-hand-thumbs-up-fill'
+                        : 'bi-hand-thumbs-up'
+                    }`} />
 
-                <p className="text-muted mb-0">
-                  Start a meaningful conversation.
-                </p>
+                    {voteLoading ? 'Updating...' : post.upvotes ?? 0}
+
+                    <span>
+                      {post.upvotes === 1 ? 'Upvote' : 'Upvotes'}
+                    </span>
+                  </button>
+
+                  {/* DATABASE BOOKMARK */}
+
+                  <button
+                    type="button"
+                    className={`sv-post-action-button ${
+                      isSaved ? 'is-saved' : ''
+                    }`}
+                    onClick={handleToggleSave}
+                    disabled={bookmarkLoading}
+                    aria-pressed={isSaved}
+                  >
+                    <i className={`bi ${
+                      isSaved ? 'bi-bookmark-fill' : 'bi-bookmark'
+                    }`} />
+
+                    {bookmarkLoading
+                      ? 'Updating...'
+                      : isSaved ? 'Saved' : 'Save'}
+                  </button>
+
+                </div>
+
+                {/* SHARE */}
+
+                <button
+                  type="button"
+                  className="sv-post-action-button sv-post-action-button--share"
+                  onClick={handleShare}
+                >
+                  <i className="bi bi-share" />
+                  Share
+                </button>
+
+              </div>
+            )}
+
+            {shareMessage && (
+              <p className="sv-share-message" role="status">
+                <i className="bi bi-check-circle" />
+                {shareMessage}
+              </p>
+            )}
+
+            {/* ==========================================
+                COMMUNITY DISCUSSION
+            ========================================== */}
+
+            <section className="sv-post-discussion">
+
+              <div className="sv-post-section-heading">
+
+                <div>
+                  <span className="sv-post-section-eyebrow">
+                    Join the conversation
+                  </span>
+
+                  <h2>Community discussion</h2>
+
+                  <p>
+                    Share a thought, respond to an idea or add another perspective.
+                  </p>
+                </div>
+
+                <span className="sv-post-comment-count">
+                  {totalComments}{' '}
+                  {totalComments === 1 ? 'comment' : 'comments'}
+                </span>
 
               </div>
 
-            ) : (
+              {/* ROOT COMMENT FORM */}
 
-              <div className="comment-list">
+              {isAuthenticated ? (
 
-                {comments.map(comment => (
+                <form
+                  onSubmit={handleCommentSubmit}
+                  className="sv-comment-composer"
+                >
 
-                  <CommentThread
-                    key={comment.id}
-                    comment={comment}
-                    depth={0}
-                    currentUserId={currentUserId}
-                    votingCommentIds={votingCommentIds}
-                    editingCommentId={editingCommentId}
-                    editingText={editingText}
-                    savingComment={savingComment}
-                    deletingCommentId={deletingCommentId}
-                    replyingToId={replyingToId}
-                    replyText={replyText}
-                    replySubmittingId={replySubmittingId}
-                    onVote={handleToggleCommentVote}
-                    onEdit={handleStartEdit}
-                    onEditTextChange={setEditingText}
-                    onSaveEdit={handleSaveEdit}
-                    onCancelEdit={handleCancelEdit}
-                    onDelete={handleDeleteComment}
-                    onReply={handleOpenReply}
-                    onReplyTextChange={setReplyText}
-                    onSubmitReply={handleSubmitReply}
-                    onCancelReply={handleCancelReply}
+                  <div className="sv-comment-composer__heading">
+
+                    <span className="sv-comment-composer__icon">
+                      <i className="bi bi-pencil-square" />
+                    </span>
+
+                    <div>
+                      <h3>Share your thoughts</h3>
+                      <p>Your perspective adds to the discussion.</p>
+                    </div>
+
+                  </div>
+
+                  {commentError && (
+                    <div className="sv-post-alert" role="alert">
+                      <i className="bi bi-exclamation-circle" />
+                      {commentError}
+                    </div>
+                  )}
+
+                  {commentSuccess && (
+                    <div className="sv-post-success" role="status">
+                      <i className="bi bi-check-circle" />
+                      {commentSuccess}
+                    </div>
+                  )}
+
+                  <textarea
+                    value={commentText}
+                    onChange={(event) => setCommentText(event.target.value)}
+                    placeholder="Add a thoughtful comment to this discussion..."
+                    rows="5"
+                    disabled={submitting}
+                    required
                   />
 
-                ))}
+                  <div className="sv-comment-composer__footer">
 
-              </div>
+                    <span>
+                      <i className="bi bi-chat-quote" />
+                      Keep the conversation constructive.
+                    </span>
 
-            )}
+                    <button
+                      type="submit"
+                      className="sv-post-button"
+                      disabled={submitting || !commentText.trim()}
+                    >
+                      {submitting ? (
+                        <>
+                          <span className="spinner-border spinner-border-sm" />
+                          Publishing...
+                        </>
+                      ) : (
+                        <>
+                          Post comment
+                          <i className="bi bi-arrow-up-right" />
+                        </>
+                      )}
+                    </button>
 
-          </section>
+                  </div>
 
-        </div>
+                </form>
 
-        {/* ==========================================
-            SIDEBAR
-        ========================================== */}
+              ) : (
 
-        <div className="col-lg-4">
+                <div className="sv-comment-login">
 
-          <div className="indian-border mb-4">
+                  <div className="sv-comment-login__icon">
+                    <i className="bi bi-chat-square-text" />
+                  </div>
 
-            <h4 className="lotus-header">
-              Related Discussions
-            </h4>
+                  <h3>Join the conversation</h3>
 
-            <div className="list-group list-group-flush">
+                  <p>
+                    Sign in to share your thoughts and respond to the community.
+                  </p>
 
-              {relatedPosts.length === 0 ? (
+                  <Link to="/login" className="sv-post-button">
+                    Login to comment
+                    <i className="bi bi-arrow-right" />
+                  </Link>
 
-                <div className="list-group-item text-muted">
-                  No related discussions available yet.
+                </div>
+
+              )}
+
+              {/* COMMENT ACTION ERRORS */}
+
+              {actionError && (
+                <div className="sv-post-alert" role="alert">
+                  <i className="bi bi-exclamation-circle" />
+                  {actionError}
+                </div>
+              )}
+
+              {/* COMMENT TREE */}
+
+              {comments.length === 0 ? (
+
+                <div className="sv-comments-empty">
+
+                  <span>
+                    <i className="bi bi-chat-left-text" />
+                  </span>
+
+                  <h3>Be the first to comment.</h3>
+
+                  <p>
+                    Meaningful conversations begin with a single thought.
+                  </p>
+
                 </div>
 
               ) : (
 
-                relatedPosts.map(item => (
+                <div className="sv-comments-list">
 
-                  <Link
-                    key={item.id}
-                    to={`/post/${item.id}`}
-                    className="list-group-item list-group-item-action"
-                  >
+                  {comments.map((comment) => (
+                    <CommentThread
+                      key={comment.id}
+                      comment={comment}
+                      depth={0}
+                      currentUserId={currentUserId}
+                      votingCommentIds={votingCommentIds}
+                      editingCommentId={editingCommentId}
+                      editingText={editingText}
+                      savingComment={savingComment}
+                      deletingCommentId={deletingCommentId}
+                      replyingToId={replyingToId}
+                      replyText={replyText}
+                      replySubmittingId={replySubmittingId}
+                      onVote={handleToggleCommentVote}
+                      onEdit={handleStartEdit}
+                      onEditTextChange={setEditingText}
+                      onSaveEdit={handleSaveEdit}
+                      onCancelEdit={handleCancelEdit}
+                      onDelete={handleDeleteComment}
+                      onReply={handleOpenReply}
+                      onReplyTextChange={setReplyText}
+                      onSubmitReply={handleSubmitReply}
+                      onCancelReply={handleCancelReply}
+                    />
+                  ))}
 
-                    <div className="fw-bold">
-                      {item.title}
-                    </div>
-
-                    <small className="text-muted">
-                      By {item.author?.name || 'Community member'}
-                    </small>
-
-                  </Link>
-
-                ))
+                </div>
 
               )}
 
-            </div>
+            </section>
 
-          </div>
+          </main>
 
-          <div className="indian-border p-4">
+          {/* ==========================================
+              SIDEBAR
+          ========================================== */}
 
-            <h4 className="lotus-header">
-              Continue the Conversation
-            </h4>
+          <aside className="sv-post-sidebar">
 
-            <p className="text-muted">
-              Have a different perspective? Start a structured debate and invite the community to explore both sides.
-            </p>
+            {/* RELATED DISCUSSIONS */}
+
+            <section className="sv-post-sidebar-card">
+
+              <div className="sv-post-sidebar-card__heading">
+
+                <span>
+                  <i className="bi bi-collection" />
+                </span>
+
+                <div>
+                  <small>Continue exploring</small>
+                  <h3>Related discussions</h3>
+                </div>
+
+              </div>
+
+              {relatedPosts.length === 0 ? (
+
+                <div className="sv-related-posts-empty">
+                  <p>No related discussions available yet.</p>
+
+                  <Link to="/posts">
+                    Explore all discussions
+                    <i className="bi bi-arrow-right" />
+                  </Link>
+                </div>
+
+              ) : (
+
+                <div className="sv-related-posts-list">
+
+                  {relatedPosts.map((item) => (
+                    <Link
+                      key={item.id}
+                      to={`/post/${item.id}`}
+                      className="sv-related-post-item"
+                    >
+
+                      <span>{item.category || 'General'}</span>
+
+                      <strong>{item.title}</strong>
+
+                      <small>
+                        By {item.author?.name || 'Community member'}
+                      </small>
+
+                      <i className="bi bi-arrow-up-right" />
+
+                    </Link>
+                  ))}
+
+                </div>
+
+              )}
+
+            </section>
+
+            {/* CREATE DEBATE */}
+
+            <section className="sv-post-sidebar-card sv-post-create-debate">
+
+              <div className="sv-post-sidebar-card__heading">
+
+                <span>
+                  <i className="bi bi-chat-square-quote" />
+                </span>
+
+                <div>
+                  <small>Explore another perspective</small>
+                  <h3>Continue the conversation</h3>
+                </div>
+
+              </div>
+
+              <p>
+                Have a different perspective? Start a structured debate
+                and invite the community to explore both sides.
+              </p>
+
+              <Link
+                to="/create-debate"
+                className="sv-post-button sv-post-button--full"
+              >
+                Create a debate
+                <i className="bi bi-arrow-up-right" />
+              </Link>
+
+            </section>
+
+            {/* BACK TO POSTS */}
 
             <Link
-              to="/create-debate"
-              className="btn btn-primary w-100"
+              to="/posts"
+              className="sv-post-sidebar-back"
             >
-              <i className="bi bi-chat-square-text me-2"></i>
-              Create a Debate
+              <i className="bi bi-arrow-left" />
+              Browse all discussions
             </Link>
 
-          </div>
+          </aside>
 
         </div>
 

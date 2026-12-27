@@ -2,32 +2,75 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { postService, debateService } from '../services/api';
+import './homepage.css';
 
-// --------------------------------------------------
-// CONSTANTS
-// --------------------------------------------------
+// ==================================================
+// CATEGORY DATA
+// ==================================================
 
 const CATEGORIES = [
-  { name: 'Philosophy', icon: 'book', color: 'var(--rangoli-purple)' },
-  { name: 'Ayurveda', icon: 'heart-pulse', color: 'var(--mehendi-green)' },
-  { name: 'Music', icon: 'music-note', color: 'var(--spice-orange)' },
-  { name: 'History', icon: 'hourglass', color: 'var(--henna-brown)' },
-  { name: 'Yoga', icon: 'person', color: 'var(--banyan-green)' },
-  { name: 'Architecture', icon: 'building', color: 'var(--kolam-blue)' },
-  { name: 'Literature', icon: 'journal', color: 'var(--jaipur-pink)' },
-  { name: 'Science', icon: 'lightbulb', color: 'var(--madhubani-teal)' }
+  {
+    name: 'Philosophy',
+    icon: 'book',
+    accent: '#8A6BBE',
+    description: 'Explore ideas, schools of thought and the nature of existence.'
+  },
+  {
+    name: 'Ayurveda',
+    icon: 'heart-pulse',
+    accent: '#39866A',
+    description: 'Discover traditional approaches to health and wellbeing.'
+  },
+  {
+    name: 'Music',
+    icon: 'music-note',
+    accent: '#E76D4C',
+    description: 'Explore the traditions of raga, rhythm and sound.'
+  },
+  {
+    name: 'History',
+    icon: 'hourglass',
+    accent: '#9C6146',
+    description: 'Uncover the stories, texts and events that shaped India.'
+  },
+  {
+    name: 'Yoga',
+    icon: 'person',
+    accent: '#4B9B72',
+    description: 'Explore practices of movement, discipline and awareness.'
+  },
+  {
+    name: 'Architecture',
+    icon: 'building',
+    accent: '#5E88A6',
+    description: "Discover the principles behind India's built heritage."
+  },
+  {
+    name: 'Literature',
+    icon: 'journal',
+    accent: '#C34E80',
+    description: 'Read and discuss the richness of Indian literary traditions.'
+  },
+  {
+    name: 'Science',
+    icon: 'lightbulb',
+    accent: '#168985',
+    description: 'Explore ideas in mathematics, astronomy and discovery.'
+  }
 ];
 
-// --------------------------------------------------
+// ==================================================
 // HELPER FUNCTIONS
-// --------------------------------------------------
+// ==================================================
 
 const formatDate = (date) => {
   if (!date) return 'Recently';
 
   const parsedDate = new Date(date);
 
-  if (Number.isNaN(parsedDate.getTime())) return 'Recently';
+  if (Number.isNaN(parsedDate.getTime())) {
+    return 'Recently';
+  }
 
   return parsedDate.toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -42,222 +85,263 @@ const formatCategory = (category) => {
   return category.charAt(0).toUpperCase() + category.slice(1);
 };
 
-const getExcerpt = (content, maxLength = 150) => {
-  if (!content) return 'No description available.';
+const getExcerpt = (content, maxLength = 155) => {
+  if (!content) {
+    return 'Join the conversation and share your perspective.';
+  }
 
   if (content.length <= maxLength) return content;
 
   return `${content.substring(0, maxLength).trim()}...`;
 };
 
-const getErrorMessage = (error) => {
-  return (
-    error.response?.data?.message ||
-    'Unable to load content. Please try again.'
-  );
-};
+const getErrorMessage = (error) => (
+  error.response?.data?.message ||
+  'Unable to load content. Please try again.'
+);
 
-// --------------------------------------------------
-// REUSABLE POST CARD
-// --------------------------------------------------
+// ==================================================
+// CATEGORY GRID
+// ==================================================
+
+const CategoryGrid = () => (
+  <div className="sv-category-grid">
+    {CATEGORIES.map((category, index) => (
+      <Link
+        key={category.name}
+        to={`/category/${category.name.toLowerCase()}`}
+        className="sv-category-card"
+        style={{ '--category-accent': category.accent }}
+      >
+        <div className="sv-category-card__top">
+          <span className="sv-category-card__number">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+
+          <i
+            className={`bi bi-${category.icon}`}
+            aria-hidden="true"
+          />
+        </div>
+
+        <div>
+          <h3>{category.name}</h3>
+          <p>{category.description}</p>
+        </div>
+
+        <span className="sv-category-card__link">
+          Explore field
+          <i className="bi bi-arrow-up-right" />
+        </span>
+      </Link>
+    ))}
+  </div>
+);
+
+// ==================================================
+// POST CARD
+// ==================================================
 
 const PostCard = ({ post }) => {
-  const commentCount = post._count?.comments ?? post.commentCount ?? 0;
+  const commentCount =
+    post._count?.comments ?? post.commentCount ?? 0;
 
   return (
-    <div className="col-md-6 col-lg-4 mb-4">
-      <div className="sabha-card h-100">
+    <article className="sv-post-card">
 
-        <div className="sabha-card-header d-flex justify-content-between align-items-center">
-          <span
-            className="badge"
-            style={{ backgroundColor: 'var(--saffron)' }}
-          >
-            {formatCategory(post.category)}
-          </span>
+      <div className="sv-post-card__top">
+        <span className="sv-post-card__category">
+          {formatCategory(post.category)}
+        </span>
 
-          <small>{formatDate(post.createdAt)}</small>
-        </div>
-
-        <div className="sabha-card-body">
-
-          <h5 className="card-title mb-3">
-            <Link
-              to={`/post/${post.id}`}
-              className="text-decoration-none"
-              style={{ color: 'var(--peacock-blue)' }}
-            >
-              {post.title}
-            </Link>
-          </h5>
-
-          <p className="card-text text-muted">
-            {post.excerpt || getExcerpt(post.content)}
-          </p>
-
-          <div className="d-flex justify-content-between align-items-center mt-3">
-
-            <div>
-              <span className="me-3">
-                <i className="bi bi-hand-thumbs-up me-1"></i>
-                {post.upvotes ?? 0}
-              </span>
-
-              <span>
-                <i className="bi bi-chat-dots me-1"></i>
-                {commentCount}
-              </span>
-            </div>
-
-            <small className="text-muted">
-              By {post.author?.name || 'Community member'}
-            </small>
-
-          </div>
-        </div>
+        <span className="sv-post-card__date">
+          {formatDate(post.createdAt)}
+        </span>
       </div>
-    </div>
-  );
-};
 
-// --------------------------------------------------
-// REUSABLE DEBATE CARD
-// --------------------------------------------------
+      <div className="sv-post-card__body">
+        <h3>
+          <Link to={`/post/${post.id}`}>
+            {post.title}
+          </Link>
+        </h3>
 
-const DebateCard = ({ debate }) => {
-  const replyCount = debate._count?.replies ?? debate.replyCount ?? 0;
+        <p>
+          {post.excerpt || getExcerpt(post.content)}
+        </p>
 
-  return (
-    <div className="col-md-6 col-lg-4 mb-4">
-      <div className="sabha-card h-100">
-
-        <div className="sabha-card-header d-flex justify-content-between align-items-center">
-
-          <span
-            className="badge"
-            style={{ backgroundColor: 'var(--peacock-blue)' }}
-          >
-            {formatCategory(debate.category || 'Debate')}
-          </span>
-
-          <small>{formatDate(debate.createdAt)}</small>
-        </div>
-
-        <div className="sabha-card-body">
-
-          <h5 className="card-title mb-3">
-            <Link
-              to={`/debate/${debate.id}`}
-              className="text-decoration-none"
-              style={{ color: 'var(--peacock-blue)' }}
-            >
-              {debate.title}
-            </Link>
-          </h5>
-
-          <p className="card-text text-muted">
-            {getExcerpt(debate.description)}
-          </p>
-
-          <div className="d-flex justify-content-between align-items-center mt-3">
-
-            <span className="small text-muted">
-              <i className="bi bi-chat-dots me-1"></i>
-              {replyCount} replies
+        <div className="sv-post-card__footer">
+          <div className="sv-post-card__stats">
+            <span>
+              <i className="bi bi-hand-thumbs-up" />
+              {post.upvotes ?? 0}
             </span>
 
-            <Link
-              to={`/debate/${debate.id}`}
-              className="btn btn-sm btn-outline-primary"
-            >
-              Join
-            </Link>
-
+            <span>
+              <i className="bi bi-chat-dots" />
+              {commentCount}
+            </span>
           </div>
 
-          <small className="text-muted d-block mt-2">
-            By {debate.author?.name || 'Community member'}
-          </small>
-
+          <span className="sv-post-card__author">
+            By {post.author?.name || 'Community member'}
+          </span>
         </div>
       </div>
-    </div>
+
+      <Link
+        to={`/post/${post.id}`}
+        className="sv-post-card__open"
+        aria-label={`Read ${post.title}`}
+      >
+        Read discussion
+        <i className="bi bi-arrow-right" />
+      </Link>
+
+    </article>
   );
 };
 
-// --------------------------------------------------
+// ==================================================
+// DEBATE CARD
+// ==================================================
+
+const DebateCard = ({ debate }) => {
+  const replyCount =
+    debate._count?.replies ?? debate.replyCount ?? 0;
+
+  return (
+    <article className="sv-debate-list-card">
+
+      <div className="sv-debate-list-card__meta">
+        <span>
+          {formatCategory(debate.category || 'Debate')}
+        </span>
+
+        <span>{formatDate(debate.createdAt)}</span>
+      </div>
+
+      <h3>
+        <Link to={`/debate/${debate.id}`}>
+          {debate.title}
+        </Link>
+      </h3>
+
+      <p>{getExcerpt(debate.description)}</p>
+
+      <div className="sv-debate-list-card__footer">
+        <span>
+          <i className="bi bi-chat-dots" />
+          {replyCount}{' '}
+          {replyCount === 1 ? 'reply' : 'replies'}
+        </span>
+
+        <span>
+          By {debate.author?.name || 'Community member'}
+        </span>
+      </div>
+
+      <Link
+        to={`/debate/${debate.id}`}
+        className="sv-text-link"
+      >
+        Join discussion
+        <i className="bi bi-arrow-right" />
+      </Link>
+
+    </article>
+  );
+};
+
+// ==================================================
 // LOADING STATE
-// --------------------------------------------------
+// ==================================================
 
 const LoadingState = ({ message }) => (
-  <div className="text-center py-5">
-    <div
-      className="spinner-border"
-      role="status"
-      style={{ color: 'var(--peacock-blue)' }}
-    >
+  <div className="sv-state">
+    <div className="spinner-border" role="status">
       <span className="visually-hidden">Loading...</span>
     </div>
 
-    <p className="text-muted mt-3">{message}</p>
+    <p>{message}</p>
   </div>
 );
 
-// --------------------------------------------------
+// ==================================================
 // EMPTY STATE
-// --------------------------------------------------
+// ==================================================
 
 const EmptyState = ({ title, message, action }) => (
-  <div className="text-center py-5">
-
+  <div className="sv-empty-state">
     <i
-      className="bi bi-journal-text display-3"
-      style={{ color: 'var(--rangoli-purple)' }}
-    ></i>
+      className="bi bi-journal-bookmark"
+      aria-hidden="true"
+    />
 
-    <h4 className="mt-3">{title}</h4>
-
-    <p className="text-muted">{message}</p>
+    <h3>{title}</h3>
+    <p>{message}</p>
 
     {action}
-
   </div>
 );
 
-// --------------------------------------------------
+// ==================================================
 // ERROR STATE
-// --------------------------------------------------
+// ==================================================
 
 const ErrorState = ({ message, onRetry }) => (
-  <div className="alert alert-danger text-center my-4">
+  <div className="sv-error-state" role="alert">
+    <i className="bi bi-exclamation-circle" />
 
-    <i className="bi bi-exclamation-circle me-2"></i>
-    {message}
+    <span>{message}</span>
 
-    <div className="mt-3">
-      <button
-        className="btn btn-outline-danger btn-sm"
-        onClick={onRetry}
-      >
-        <i className="bi bi-arrow-clockwise me-1"></i>
-        Try Again
-      </button>
-    </div>
+    <button type="button" onClick={onRetry}>
+      Try again
+    </button>
+  </div>
+);
+
+// ==================================================
+// PAGE TABS
+// ==================================================
+
+const PageTabs = ({ activeTab }) => (
+  <div className="sv-page-tabs">
+
+    <Link
+      to="/posts"
+      className={activeTab === 'posts' ? 'active' : ''}
+    >
+      Posts
+    </Link>
+
+    <Link
+      to="/debates"
+      className={activeTab === 'debates' ? 'active' : ''}
+    >
+      Debates
+    </Link>
+
+    <Link
+      to="/categories"
+      className={activeTab === 'categories' ? 'active' : ''}
+    >
+      Categories
+    </Link>
 
   </div>
 );
 
-// --------------------------------------------------
-// MAIN HOMEPAGE COMPONENT
-// --------------------------------------------------
+// ==================================================
+// MAIN HOMEPAGE
+// ==================================================
 
 const HomePage = ({ user }) => {
 
   const location = useLocation();
-
-  // Determine the currently selected page.
   const pathname = location.pathname;
 
+  // Determine active page
   const isCategoryRoute = pathname.startsWith('/category/');
 
   const categorySlug = isCategoryRoute
@@ -271,102 +355,140 @@ const HomePage = ({ user }) => {
     isCategoryRoute ? 'category' :
     'home';
 
-  // Database-backed content.
+  // ==================================================
+  // CONTENT STATE
+  // ==================================================
+
   const [posts, setPosts] = useState([]);
   const [debates, setDebates] = useState([]);
 
-  // Separate loading and error states.
   const [postsLoading, setPostsLoading] = useState(true);
   const [debatesLoading, setDebatesLoading] = useState(true);
 
   const [postsError, setPostsError] = useState('');
   const [debatesError, setDebatesError] = useState('');
 
-  // Refresh trigger.
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // ==================================================
+  // POST DISCOVERY STATE
+  // ==================================================
+
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [sortOption, setSortOption] = useState('newest');
+
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
+    setSearchQuery(searchInput.trim());
+  };
+
+  const clearFilters = () => {
+    setSearchInput('');
+    setSearchQuery('');
+    setSelectedCategory('');
+    setSortOption('newest');
+  };
+
+  const hasActiveFilters =
+    Boolean(searchQuery || selectedCategory || sortOption !== 'newest');
 
   const retryLoading = () => {
     setRefreshKey((previous) => previous + 1);
   };
 
-  // --------------------------------------------------
-  // FETCH REAL POSTS AND DEBATES
-  // --------------------------------------------------
+  // ==================================================
+  // FETCH DATABASE CONTENT
+  // ==================================================
 
   useEffect(() => {
-
     let isActive = true;
 
     const fetchContent = async () => {
-
       setPostsLoading(true);
       setDebatesLoading(true);
 
       setPostsError('');
       setDebatesError('');
 
-      // Fetch both resources independently.
-      // One failing request should not hide the other.
+      // Sorting options
+      const sortConfig = {
+        newest: {
+          sortBy: 'createdAt',
+          order: 'desc'
+        },
+        popular: {
+          sortBy: 'upvotes',
+          order: 'desc'
+        },
+        oldest: {
+          sortBy: 'createdAt',
+          order: 'asc'
+        },
+        title: {
+          sortBy: 'title',
+          order: 'asc'
+        }
+      };
 
+      const selectedSort =
+        activeTab === 'posts' ? sortOption : 'newest';
+
+      const { sortBy, order } =
+        sortConfig[selectedSort] || sortConfig.newest;
+
+      // Category URL takes priority
+      const effectiveCategory =
+        categorySlug ||
+        (
+          activeTab === 'posts'
+            ? selectedCategory || undefined
+            : undefined
+        );
+
+      const effectiveSearch =
+        activeTab === 'posts' ? searchQuery : '';
+
+      // Fetch posts and debates independently
       const [postsResult, debatesResult] = await Promise.allSettled([
-
         postService.getAllPosts(
           1,
           20,
-          categorySlug || undefined
+          effectiveCategory,
+          sortBy,
+          order,
+          effectiveSearch
         ),
 
         debateService.getAllDebates(1, 20)
-
       ]);
 
       if (!isActive) return;
 
-      // ------------------------------
-      // HANDLE POSTS
-      // ------------------------------
-
+      // Handle posts
       if (postsResult.status === 'fulfilled') {
-
-        const responseData = postsResult.value.data;
-
-        const fetchedPosts = responseData?.posts || [];
-
-        setPosts(fetchedPosts);
-
+        setPosts(postsResult.value.data?.posts || []);
       } else {
-
         console.error('Failed to fetch posts:', postsResult.reason);
 
         setPosts([]);
         setPostsError(getErrorMessage(postsResult.reason));
-
       }
 
-      // ------------------------------
-      // HANDLE DEBATES
-      // ------------------------------
-
+      // Handle debates
       if (debatesResult.status === 'fulfilled') {
-
-        const responseData = debatesResult.value.data;
-
-        const fetchedDebates = responseData?.debates || [];
-
-        setDebates(fetchedDebates);
-
+        setDebates(debatesResult.value.data?.debates || []);
       } else {
-
         console.error('Failed to fetch debates:', debatesResult.reason);
 
         setDebates([]);
         setDebatesError(getErrorMessage(debatesResult.reason));
-
       }
 
       setPostsLoading(false);
       setDebatesLoading(false);
-
     };
 
     fetchContent();
@@ -375,69 +497,31 @@ const HomePage = ({ user }) => {
       isActive = false;
     };
 
-  }, [categorySlug, refreshKey]);
+  }, [
+    categorySlug,
+    refreshKey,
+    activeTab,
+    selectedCategory,
+    sortOption,
+    searchQuery
+  ]);
 
-  // Latest real debate for the featured section.
-  const featuredDebate = debates.length > 0 ? debates[0] : null;
+  const featuredDebate =
+    debates.length > 0 ? debates[0] : null;
 
-  // --------------------------------------------------
+  // ==================================================
   // RENDER
-  // --------------------------------------------------
+  // ==================================================
 
   return (
-    <>
+    <div className={`sv-page sv-page--${activeTab}`}>
 
-      {/* ==========================================
-          POSTS / DEBATES NAVIGATION TABS
-      ========================================== */}
+      {/* POSTS / DEBATES TABS */}
 
       {(activeTab === 'posts' || activeTab === 'debates') && (
-
-        <div className="container mt-4">
-
-          <ul className="nav nav-tabs">
-
-            <li className="nav-item">
-              <Link
-                to="/posts"
-                className={`nav-link ${activeTab === 'posts' ? 'active' : ''}`}
-                style={
-                  activeTab === 'posts'
-                    ? { color: 'var(--peacock-blue)', fontWeight: 'bold' }
-                    : {}
-                }
-              >
-                Posts
-              </Link>
-            </li>
-
-            <li className="nav-item">
-              <Link
-                to="/debates"
-                className={`nav-link ${activeTab === 'debates' ? 'active' : ''}`}
-                style={
-                  activeTab === 'debates'
-                    ? { color: 'var(--peacock-blue)', fontWeight: 'bold' }
-                    : {}
-                }
-              >
-                Debates
-              </Link>
-            </li>
-
-            <li className="nav-item">
-              <Link
-                to="/categories"
-                className={`nav-link ${activeTab === 'categories' ? 'active' : ''}`}
-              >
-                Categories
-              </Link>
-            </li>
-
-          </ul>
-
+        <div className="sv-container">
+          <PageTabs activeTab={activeTab} />
         </div>
-
       )}
 
       {/* ==========================================
@@ -445,29 +529,119 @@ const HomePage = ({ user }) => {
       ========================================== */}
 
       {activeTab === 'posts' && (
+        <section className="sv-listing-section">
+          <div className="sv-container">
 
-        <section className="py-5">
+            <div className="sv-section-heading">
+              <div>
+                <span className="sv-eyebrow">
+                  Ideas from the community
+                </span>
 
-          <div className="container">
+                <h1>All discussions</h1>
 
-            <div className="d-flex justify-content-between align-items-center mb-4">
-
-              <h2 style={{ color: 'var(--peacock-blue)' }}>
-                All Posts
-              </h2>
+                <p>
+                  Explore perspectives shared by the SabhaVerse community.
+                </p>
+              </div>
 
               {user && (
-                <Link to="/create-post" className="btn btn-primary">
-                  <i className="bi bi-plus-circle me-2"></i>
-                  Create Post
+                <Link
+                  to="/create-post"
+                  className="sv-button sv-button--dark"
+                >
+                  <i className="bi bi-plus-lg" />
+                  Write a post
                 </Link>
               )}
-
             </div>
 
+            {/* SEARCH AND FILTER TOOLBAR */}
+
+            <div className="sv-discovery-toolbar">
+              <form
+                className="sv-search-form"
+                onSubmit={handleSearchSubmit}
+                role="search"
+              >
+                <i className="bi bi-search" aria-hidden="true" />
+
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search discussions, ideas and knowledge..."
+                  aria-label="Search posts"
+                />
+
+                <button
+                  type="submit"
+                  className="sv-button sv-button--dark"
+                >
+                  Search
+                </button>
+              </form>
+
+              <div className="sv-discovery-filters">
+
+                <div className="sv-filter-field">
+                  <label htmlFor="sv-post-category">
+                    Category
+                  </label>
+
+                  <select
+                    id="sv-post-category"
+                    value={selectedCategory}
+                    onChange={(event) => setSelectedCategory(event.target.value)}
+                  >
+                    <option value="">All categories</option>
+                    {CATEGORIES.map((category) => (
+                      <option
+                        key={category.name}
+                        value={category.name.toLowerCase()}
+                      >
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sv-filter-field">
+                  <label htmlFor="sv-post-sort">
+                    Sort by
+                  </label>
+
+                  <select
+                    id="sv-post-sort"
+                    value={sortOption}
+                    onChange={(event) => setSortOption(event.target.value)}
+                  >
+                    <option value="newest">Newest first</option>
+                    <option value="popular">Most upvoted</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="title">Title A–Z</option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  className="sv-clear-filters"
+                  onClick={clearFilters}
+                  disabled={!hasActiveFilters && !searchInput}
+                >
+                  <i className="bi bi-arrow-counterclockwise" />
+                  Clear filters
+                </button>
+              </div>
+            </div>
+
+            {/* LOADING */}
+
             {postsLoading && (
-              <LoadingState message="Loading discussions from SabhaVerse..." />
+              <LoadingState message="Loading community discussions..." />
             )}
+
+            {/* ERROR */}
 
             {!postsLoading && postsError && (
               <ErrorState
@@ -476,34 +650,57 @@ const HomePage = ({ user }) => {
               />
             )}
 
+            {/* EMPTY */}
+
             {!postsLoading && !postsError && posts.length === 0 && (
               <EmptyState
-                title="No posts yet"
-                message="Be the first to share your knowledge with the SabhaVerse community."
+                title={
+                  searchQuery || selectedCategory
+                    ? 'No matching discussions found'
+                    : 'The conversation starts here'
+                }
+                message={
+                  searchQuery || selectedCategory
+                    ? 'Try another search term or clear your filters to explore more discussions.'
+                    : 'Be the first to share an idea with the SabhaVerse community.'
+                }
                 action={
-                  user && (
-                    <Link to="/create-post" className="btn btn-primary mt-2">
-                      Create First Post
+                  searchQuery || selectedCategory ? (
+                    <button
+                      type="button"
+                      className="sv-button sv-button--dark"
+                      onClick={clearFilters}
+                    >
+                      Clear filters
+                    </button>
+                  ) : user ? (
+                    <Link
+                      to="/create-post"
+                      className="sv-button sv-button--dark"
+                    >
+                      Create the first post
                     </Link>
-                  )
+                  ) : null
                 }
               />
             )}
 
-            {!postsLoading && !postsError && posts.length > 0 && (
+            {/* POST RESULTS */}
 
-              <div className="row">
+            {!postsLoading && !postsError && posts.length > 0 && (
+              <div
+                className={`sv-post-grid ${
+                  posts.length === 1 ? 'sv-post-grid--single' : ''
+                }`}
+              >
                 {posts.map((post) => (
                   <PostCard key={post.id} post={post} />
                 ))}
               </div>
-
             )}
 
           </div>
-
         </section>
-
       )}
 
       {/* ==========================================
@@ -511,28 +708,35 @@ const HomePage = ({ user }) => {
       ========================================== */}
 
       {activeTab === 'debates' && (
+        <section className="sv-listing-section">
+          <div className="sv-container">
 
-        <section className="py-5">
+            <div className="sv-section-heading">
+              <div>
+                <span className="sv-eyebrow">
+                  Many perspectives, one Sabha
+                </span>
 
-          <div className="container">
+                <h1>Open debates</h1>
 
-            <div className="d-flex justify-content-between align-items-center mb-4">
-
-              <h2 style={{ color: 'var(--peacock-blue)' }}>
-                All Debates
-              </h2>
+                <p>
+                  Engage with questions that invite thoughtful discussion.
+                </p>
+              </div>
 
               {user && (
-                <Link to="/create-debate" className="btn btn-primary">
-                  <i className="bi bi-plus-circle me-2"></i>
-                  Create Debate
+                <Link
+                  to="/create-debate"
+                  className="sv-button sv-button--dark"
+                >
+                  <i className="bi bi-plus-lg" />
+                  Start a debate
                 </Link>
               )}
-
             </div>
 
             {debatesLoading && (
-              <LoadingState message="Loading debates from SabhaVerse..." />
+              <LoadingState message="Discovering active debates..." />
             )}
 
             {!debatesLoading && debatesError && (
@@ -544,12 +748,15 @@ const HomePage = ({ user }) => {
 
             {!debatesLoading && !debatesError && debates.length === 0 && (
               <EmptyState
-                title="No debates yet"
-                message="Start the first debate and bring new perspectives to the community."
+                title="A question can start a conversation"
+                message="No debates have started yet. Introduce a question worth exploring."
                 action={
                   user && (
-                    <Link to="/create-debate" className="btn btn-primary mt-2">
-                      Start a Debate
+                    <Link
+                      to="/create-debate"
+                      className="sv-button sv-button--dark"
+                    >
+                      Start the first debate
                     </Link>
                   )
                 }
@@ -557,34 +764,80 @@ const HomePage = ({ user }) => {
             )}
 
             {!debatesLoading && !debatesError && debates.length > 0 && (
-
-              <div className="row">
+              <div
+                className={`sv-debate-grid ${
+                  debates.length === 1 ? 'sv-debate-grid--single' : ''
+                }`}
+              >
                 {debates.map((debate) => (
-                  <DebateCard key={debate.id} debate={debate} />
+                  <DebateCard
+                    key={debate.id}
+                    debate={debate}
+                  />
                 ))}
               </div>
-
             )}
 
           </div>
-
         </section>
-
       )}
 
       {/* ==========================================
-          CATEGORY PAGE
+          CATEGORY DIRECTORY
+      ========================================== */}
+
+      {activeTab === 'categories' && (
+        <section className="sv-listing-section">
+          <div className="sv-container">
+
+            <div className="sv-section-heading">
+              <div>
+                <span className="sv-eyebrow">
+                  A broad intellectual heritage
+                </span>
+
+                <h1>Explore knowledge</h1>
+
+                <p>
+                  Choose a field and discover conversations across Indian Knowledge Systems.
+                </p>
+              </div>
+            </div>
+
+            <CategoryGrid />
+
+          </div>
+        </section>
+      )}
+
+      {/* ==========================================
+          CATEGORY DISCUSSIONS
       ========================================== */}
 
       {activeTab === 'category' && (
+        <section className="sv-listing-section">
+          <div className="sv-container">
 
-        <section className="py-5">
+            <div className="sv-section-heading">
+              <div>
+                <span className="sv-eyebrow">
+                  Explore a field of knowledge
+                </span>
 
-          <div className="container">
+                <h1>{formatCategory(categorySlug)}</h1>
 
-            <h2 className="mb-4" style={{ color: 'var(--peacock-blue)' }}>
-              Category: {formatCategory(categorySlug)}
-            </h2>
+                <p>
+                  Discussions and perspectives from this knowledge category.
+                </p>
+              </div>
+
+              <Link
+                to="/categories"
+                className="sv-button sv-button--outline"
+              >
+                All categories
+              </Link>
+            </div>
 
             {postsLoading && (
               <LoadingState message="Exploring this knowledge category..." />
@@ -599,12 +852,15 @@ const HomePage = ({ user }) => {
 
             {!postsLoading && !postsError && posts.length === 0 && (
               <EmptyState
-                title="No discussions in this category yet"
+                title="This field is waiting for a conversation"
                 message={`There are currently no posts in ${formatCategory(categorySlug)}.`}
                 action={
                   user && (
-                    <Link to="/create-post" className="btn btn-primary mt-2">
-                      Share Your Knowledge
+                    <Link
+                      to="/create-post"
+                      className="sv-button sv-button--dark"
+                    >
+                      Share your knowledge
                     </Link>
                   )
                 }
@@ -612,119 +868,19 @@ const HomePage = ({ user }) => {
             )}
 
             {!postsLoading && !postsError && posts.length > 0 && (
-
-              <div className="row">
+              <div
+                className={`sv-post-grid ${
+                  posts.length === 1 ? 'sv-post-grid--single' : ''
+                }`}
+              >
                 {posts.map((post) => (
                   <PostCard key={post.id} post={post} />
                 ))}
               </div>
-
             )}
 
           </div>
-
         </section>
-
-      )}
-
-      {/* ==========================================
-          ALL CATEGORIES PAGE
-      ========================================== */}
-
-      {activeTab === 'categories' && (
-
-        <section className="py-5" style={{ background: 'var(--silk-cream)' }}>
-
-          <div className="container">
-
-            <h2
-              className="text-center mb-5"
-              style={{ color: 'var(--peacock-blue)' }}
-            >
-              Explore Knowledge Categories
-            </h2>
-
-            <div className="row g-4">
-
-              {CATEGORIES.map((category) => (
-
-                <div className="col-md-6 col-lg-3" key={category.name}>
-
-                  <Link
-                    to={`/category/${category.name.toLowerCase()}`}
-                    className="text-decoration-none"
-                  >
-
-                    <div
-                      className="card h-100 border-0 shadow-sm"
-                      style={{
-                        borderRadius: '12px',
-                        overflow: 'hidden',
-                        transition: 'all 0.3s ease',
-                        background: 'white'
-                      }}
-                    >
-
-                      <div
-                        style={{
-                          height: '8px',
-                          background: category.color
-                        }}
-                      ></div>
-
-                      <div className="card-body text-center">
-
-                        <div
-                          className="mb-3"
-                          style={{
-                            width: '70px',
-                            height: '70px',
-                            borderRadius: '50%',
-                            background: `linear-gradient(135deg, ${category.color}, white)`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto',
-                            boxShadow: '0 4px 10px rgba(0,0,0,0.1)'
-                          }}
-                        >
-
-                          <span
-                            className="display-6"
-                            style={{ color: 'var(--text-dark)' }}
-                          >
-                            <i className={`bi bi-${category.icon}`}></i>
-                          </span>
-
-                        </div>
-
-                        <h5
-                          className="card-title"
-                          style={{ color: category.color }}
-                        >
-                          {category.name}
-                        </h5>
-
-                        <p className="card-text text-muted">
-                          Explore the rich traditions of {category.name} in Indian Knowledge Systems.
-                        </p>
-
-                      </div>
-
-                    </div>
-
-                  </Link>
-
-                </div>
-
-              ))}
-
-            </div>
-
-          </div>
-
-        </section>
-
       )}
 
       {/* ==========================================
@@ -732,220 +888,149 @@ const HomePage = ({ user }) => {
       ========================================== */}
 
       {activeTab === 'home' && (
-
         <>
 
-          {/* HERO SECTION */}
+          {/* HERO */}
 
-          <section
-            className="py-5"
-            style={{
-              background: 'linear-gradient(135deg, var(--rangoli-purple) 0%, var(--mehendi-green) 100%)',
-              color: 'white',
-              position: 'relative',
-              overflow: 'hidden'
-            }}
-          >
+          <section className="sv-hero">
+            <div className="sv-container sv-hero__inner">
 
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: '5px',
-                background: 'linear-gradient(90deg, var(--saffron), var(--lotus-pink), var(--spice-orange), var(--marigold))'
-              }}
-            ></div>
+              <div className="sv-hero__copy">
+                <span className="sv-eyebrow sv-eyebrow--light">
+                  India's knowledge. Every generation.
+                </span>
 
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: '5px',
-                background: 'linear-gradient(90deg, var(--marigold), var(--spice-orange), var(--lotus-pink), var(--saffron))'
-              }}
-            ></div>
+                <h1>
+                  Knowledge lives
+                  <br />
+                  when <em>we explore it.</em>
+                </h1>
 
-            <div className="container py-5">
+                <p>
+                  A space to discover Indian Knowledge Systems, exchange
+                  perspectives and take part in thoughtful conversations
+                  that connect heritage with the present.
+                </p>
 
-              <div className="row align-items-center">
-
-                <div className="col-lg-12 text-center text-lg-start">
-
-                  <h1
-                    className="display-4 fw-bold mb-3"
-                    style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.2)' }}
+                <div className="sv-hero__actions">
+                  <Link
+                    to="/debates"
+                    className="sv-button sv-button--light"
                   >
-                    Welcome to SabhaVerse
-                  </h1>
+                    Explore debates
+                    <i className="bi bi-arrow-up-right" />
+                  </Link>
 
-                  <p className="lead mb-4">
-                    A digital platform for exploring and discussing Indian Knowledge Systems through structured debates and insightful conversations.
-                  </p>
-
-                  <div className="d-flex flex-column flex-sm-row gap-2">
-
-                    {!user && (
-                      <Link
-                        to="/signup"
-                        className="btn btn-lg w-100 w-sm-auto"
-                        style={{
-                          background: 'linear-gradient(135deg, var(--spice-orange), var(--saffron))',
-                          color: 'white',
-                          border: 'none',
-                          boxShadow: '0 4px 10px rgba(255, 153, 51, 0.3)'
-                        }}
-                      >
-                        Join the Sabha
-                      </Link>
-                    )}
-
+                  {user ? (
                     <Link
-                      to="/debates"
-                      className="btn btn-lg w-100 w-sm-auto"
-                      style={{
-                        background: 'linear-gradient(135deg, var(--henna-brown), var(--clay-red))',
-                        color: 'white',
-                        border: 'none',
-                        boxShadow: '0 4px 10px rgba(185, 43, 39, 0.3)'
-                      }}
+                      to="/create-post"
+                      className="sv-button sv-button--glass"
                     >
-                      Explore Debates
+                      Share your knowledge
                     </Link>
-
-                  </div>
-
+                  ) : (
+                    <Link
+                      to="/signup"
+                      className="sv-button sv-button--glass"
+                    >
+                      Join the Sabha
+                    </Link>
+                  )}
                 </div>
 
+                <div className="sv-hero__note">
+                  <span />
+                  Discover. Discuss. Contribute.
+                </div>
+              </div>
+
+              {/* DECORATIVE KNOWLEDGE SEAL */}
+
+              <div className="sv-hero__art" aria-hidden="true">
+                <div className="sv-hero__orbit sv-hero__orbit--outer" />
+                <div className="sv-hero__orbit sv-hero__orbit--inner" />
+
+                <div className="sv-hero__seal">
+                  <span className="sv-hero__seal-small">
+                    THE PURSUIT OF
+                  </span>
+
+                  <span className="sv-hero__seal-main">
+                    विद्या
+                  </span>
+
+                  <span className="sv-hero__seal-small">
+                    KNOWLEDGE
+                  </span>
+                </div>
+
+                <span className="sv-hero__art-caption">
+                  A living tradition
+                </span>
               </div>
 
             </div>
-
           </section>
 
-          {/* KNOWLEDGE CATEGORIES */}
+          {/* CATEGORIES */}
 
-          <section
-            className="py-5"
-            style={{ background: 'var(--silk-cream)' }}
-          >
+          <section className="sv-section sv-section--categories">
+            <div className="sv-container">
 
-            <div className="container">
+              <div className="sv-section-heading sv-section-heading--center">
+                <span className="sv-eyebrow">
+                  Explore the traditions
+                </span>
 
-              <h2
-                className="text-center mb-5"
-                style={{
-                  color: 'var(--henna-brown)',
-                  textShadow: '1px 1px 2px rgba(0,0,0,0.1)'
-                }}
-              >
-                Explore Knowledge Categories
-              </h2>
+                <h2>Many paths to knowledge.</h2>
 
-              <div className="row g-4">
+                <p>
+                  From philosophy to science, discover the fields that
+                  continue to shape our understanding of the world.
+                </p>
+              </div>
 
-                {CATEGORIES.map((category) => (
+              <CategoryGrid />
 
-                  <div className="col-md-6 col-lg-3" key={category.name}>
-
-                    <Link
-                      to={`/category/${category.name.toLowerCase()}`}
-                      className="text-decoration-none"
-                    >
-
-                      <div
-                        className="card h-100 border-0 shadow-sm"
-                        style={{
-                          borderRadius: '12px',
-                          overflow: 'hidden',
-                          transition: 'all 0.3s ease',
-                          background: 'white'
-                        }}
-                      >
-
-                        <div
-                          style={{
-                            height: '8px',
-                            background: category.color
-                          }}
-                        ></div>
-
-                        <div className="card-body text-center">
-
-                          <div
-                            className="mb-3"
-                            style={{
-                              width: '70px',
-                              height: '70px',
-                              borderRadius: '50%',
-                              background: `linear-gradient(135deg, ${category.color}, white)`,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              margin: '0 auto',
-                              boxShadow: '0 4px 10px rgba(0,0,0,0.1)'
-                            }}
-                          >
-
-                            <span
-                              className="display-6"
-                              style={{ color: 'var(--text-dark)' }}
-                            >
-                              <i className={`bi bi-${category.icon}`}></i>
-                            </span>
-
-                          </div>
-
-                          <h5
-                            className="card-title"
-                            style={{ color: category.color }}
-                          >
-                            {category.name}
-                          </h5>
-
-                          <p className="card-text text-muted">
-                            Explore the rich traditions of {category.name} in Indian Knowledge Systems.
-                          </p>
-
-                        </div>
-
-                      </div>
-
-                    </Link>
-
-                  </div>
-
-                ))}
-
+              <div className="sv-section-bottom-link">
+                <Link to="/categories" className="sv-text-link">
+                  Explore all knowledge categories
+                  <i className="bi bi-arrow-right" />
+                </Link>
               </div>
 
             </div>
-
           </section>
 
           {/* LATEST DISCUSSIONS */}
 
-          <section className="py-5">
+          <section className="sv-section sv-section--discussions">
+            <div className="sv-container">
 
-            <div className="container">
+              <div className="sv-section-heading">
+                <div>
+                  <span className="sv-eyebrow">
+                    From the community
+                  </span>
 
-              <div className="d-flex justify-content-between align-items-center mb-4">
+                  <h2>Ideas worth discussing.</h2>
 
-                <h2 style={{ color: 'var(--peacock-blue)' }}>
-                  Latest Discussions
-                </h2>
+                  <p>
+                    Explore the latest contributions from SabhaVerse members.
+                  </p>
+                </div>
 
-                <Link to="/posts" className="btn btn-outline-primary">
-                  View All
+                <Link
+                  to="/posts"
+                  className="sv-button sv-button--outline"
+                >
+                  View all posts
+                  <i className="bi bi-arrow-right" />
                 </Link>
-
               </div>
 
               {postsLoading && (
-                <LoadingState message="Loading the latest community discussions..." />
+                <LoadingState message="Loading the latest discussions..." />
               )}
 
               {!postsLoading && postsError && (
@@ -956,51 +1041,60 @@ const HomePage = ({ user }) => {
               )}
 
               {!postsLoading && !postsError && posts.length === 0 && (
-
                 <EmptyState
-                  title="The Sabha is waiting for its first discussion!"
-                  message="Share an idea, knowledge or perspective and start the conversation."
+                  title="The Sabha is waiting for its first discussion"
+                  message="Share an idea, a piece of knowledge or a perspective and start the conversation."
                   action={
                     user && (
-                      <Link to="/create-post" className="btn btn-primary mt-2">
-                        Create First Post
+                      <Link
+                        to="/create-post"
+                        className="sv-button sv-button--dark"
+                      >
+                        Create the first post
                       </Link>
                     )
                   }
                 />
-
               )}
 
               {!postsLoading && !postsError && posts.length > 0 && (
-
-                <div className="row">
-
+                <div
+                  className={`sv-post-grid ${
+                    posts.length === 1 ? 'sv-post-grid--single' : ''
+                  }`}
+                >
                   {posts.slice(0, 3).map((post) => (
                     <PostCard key={post.id} post={post} />
                   ))}
-
                 </div>
-
               )}
 
             </div>
-
           </section>
 
           {/* FEATURED DEBATE */}
 
-          <section
-            className="py-5"
-            style={{
-              background: 'linear-gradient(135deg, var(--silk-cream), white)'
-            }}
-          >
+          <section className="sv-section sv-section--debate">
+            <div className="sv-container">
 
-            <div className="container">
+              <div className="sv-section-heading">
+                <div>
+                  <span className="sv-eyebrow">
+                    The floor is open
+                  </span>
 
-              <h2 className="text-center mb-5 lotus-header">
-                Featured Debate
-              </h2>
+                  <h2>Perspectives in conversation.</h2>
+
+                  <p>
+                    Step into a debate and add your voice to the discussion.
+                  </p>
+                </div>
+
+                <Link to="/debates" className="sv-text-link">
+                  Explore all debates
+                  <i className="bi bi-arrow-right" />
+                </Link>
+              </div>
 
               {debatesLoading && (
                 <LoadingState message="Discovering active debates..." />
@@ -1014,144 +1108,129 @@ const HomePage = ({ user }) => {
               )}
 
               {!debatesLoading && !debatesError && !featuredDebate && (
-
                 <EmptyState
-                  title="No debates have started yet"
-                  message="Be the first to introduce a question worth discussing."
+                  title="Every meaningful debate begins with a question"
+                  message="Start a conversation and invite the community to explore a new perspective."
                   action={
                     user && (
-                      <Link to="/create-debate" className="btn btn-primary mt-2">
-                        Start a Debate
+                      <Link
+                        to="/create-debate"
+                        className="sv-button sv-button--dark"
+                      >
+                        Start a debate
                       </Link>
                     )
                   }
                 />
-
               )}
 
               {!debatesLoading && !debatesError && featuredDebate && (
+                <article className="sv-featured-debate">
 
-                <div
-                  className="indian-border p-4"
-                  style={{
-                    background: 'white',
-                    borderRadius: '12px',
-                    boxShadow: '0 8px 30px rgba(0,0,0,0.1)',
-                    borderTop: '5px solid var(--jaipur-pink)'
-                  }}
-                >
+                  <div className="sv-featured-debate__label">
+                    <span className="sv-featured-debate__mark">
+                      <i className="bi bi-chat-square-quote" />
+                    </span>
 
-                  <h3
-                    className="mb-3"
-                    style={{ color: 'var(--madhubani-teal)' }}
-                  >
-                    {featuredDebate.title}
-                  </h3>
+                    <span>Featured conversation</span>
 
-                  <p className="mb-3">
-                    {featuredDebate.description}
-                  </p>
-
-                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
-
-                    <div>
-
-                      <span className="me-3">
-                        <i className="bi bi-chat-dots me-1"></i>
-                        {featuredDebate._count?.replies ?? 0} replies
-                      </span>
-
-                      <span className="text-muted">
-                        By {featuredDebate.author?.name || 'Community member'}
-                      </span>
-
-                    </div>
-
-                    <Link
-                      to={`/debate/${featuredDebate.id}`}
-                      className="btn btn-primary"
-                      style={{
-                        background: 'linear-gradient(135deg, var(--jaipur-pink), var(--rangoli-purple))',
-                        border: 'none',
-                        padding: '10px 25px',
-                        borderRadius: '30px',
-                        boxShadow: '0 4px 15px rgba(213, 62, 132, 0.3)'
-                      }}
-                    >
-                      Join the Debate
-                    </Link>
-
+                    <span className="sv-featured-debate__line" />
                   </div>
 
-                </div>
+                  <div className="sv-featured-debate__content">
 
+                    <div className="sv-featured-debate__main">
+                      <span className="sv-featured-debate__category">
+                        {formatCategory(featuredDebate.category || 'Debate')}
+                      </span>
+
+                      <h3>{featuredDebate.title}</h3>
+
+                      <p>
+                        {getExcerpt(featuredDebate.description, 260)}
+                      </p>
+
+                      <div className="sv-featured-debate__meta">
+                        <span>
+                          <i className="bi bi-chat-dots" />
+
+                          {featuredDebate._count?.replies ?? 0}{' '}
+
+                          {(featuredDebate._count?.replies ?? 0) === 1
+                            ? 'reply'
+                            : 'replies'}
+                        </span>
+
+                        <span>
+                          Started by {
+                            featuredDebate.author?.name || 'Community member'
+                          }
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="sv-featured-debate__action">
+                      <span>Have a perspective?</span>
+
+                      <Link
+                        to={`/debate/${featuredDebate.id}`}
+                        className="sv-button sv-button--dark"
+                      >
+                        Join the debate
+                        <i className="bi bi-arrow-up-right" />
+                      </Link>
+                    </div>
+
+                  </div>
+                </article>
               )}
 
             </div>
-
           </section>
 
         </>
-
       )}
 
-      {/* ==========================================
-          BOTTOM CALL TO ACTION
-      ========================================== */}
+      {/* COMMUNITY CTA */}
 
-      <section
-        className="py-5"
-        style={{
-          background: 'linear-gradient(135deg, var(--saffron) 0%, var(--turmeric) 100%)',
-          color: 'white'
-        }}
-      >
+      <section className="sv-community-cta">
+        <div className="sv-container sv-community-cta__inner">
 
-        <div className="container text-center py-4">
+          <div>
+            <span className="sv-eyebrow sv-eyebrow--light">
+              Your perspective belongs here
+            </span>
 
-          <h2 className="mb-4">
-            Ready to share your knowledge?
-          </h2>
+            <h2>Keep the conversation alive.</h2>
 
-          <p className="lead mb-4">
-            Join our community of scholars and enthusiasts exploring the rich traditions of Indian Knowledge Systems.
-          </p>
+            <p>
+              Discover ideas, challenge perspectives and contribute to
+              a growing community exploring Indian Knowledge Systems.
+            </p>
+          </div>
 
-          {!user && (
-
-            <Link
-              to="/signup"
-              className="btn btn-lg w-100 w-sm-auto"
-              style={{
-                backgroundColor: 'white',
-                color: 'var(--peacock-blue)'
-              }}
-            >
-              Create an Account
-            </Link>
-
-          )}
-
-          {user && (
-
+          {user ? (
             <Link
               to="/create-post"
-              className="btn btn-lg"
-              style={{
-                backgroundColor: 'white',
-                color: 'var(--peacock-blue)'
-              }}
+              className="sv-button sv-button--light"
             >
-              Share Your Knowledge
+              Share your knowledge
+              <i className="bi bi-arrow-up-right" />
             </Link>
-
+          ) : (
+            <Link
+              to="/signup"
+              className="sv-button sv-button--light"
+            >
+              Become a member
+              <i className="bi bi-arrow-up-right" />
+            </Link>
           )}
 
         </div>
-
       </section>
 
-    </>
+    </div>
   );
 };
 

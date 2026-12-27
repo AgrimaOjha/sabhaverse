@@ -1,67 +1,133 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import './footer.css';
 
 const Footer = () => {
+  const currentYear = new Date().getFullYear();
+
+  const categories = [
+    ['Philosophy', 'philosophy'],
+    ['Ayurveda', 'ayurveda'],
+    ['Music', 'music'],
+    ['History', 'history'],
+    ['Yoga', 'yoga'],
+    ['Architecture', 'architecture'],
+    ['Literature', 'literature'],
+    ['Science', 'science']
+  ];
+
   return (
-    <footer className="footer mt-auto">
-      <div className="container">
-        <div className="row">
-          <div className="col-md-4 mb-4 mb-md-0">
-            <h5 className="text-uppercase mb-4" style={{ color: '#FFC30B' }}>SabhaVerse</h5>
-            <p>A digital platform for Indian Knowledge Systems where enthusiasts can share ideas, participate in structured debates, and explore the rich heritage of Indian wisdom.</p>
+    <footer className="sv-footer">
+
+      <div className="sv-footer__main">
+
+        <div className="sv-footer__grid">
+
+          {/* BRAND */}
+
+          <div className="sv-footer__brand">
+            <Link to="/" className="sv-footer__logo">
+              Sabha<span>Verse</span>
+              <i />
+            </Link>
+
+            <span className="sv-footer__tagline">
+              A living tradition of knowledge.
+            </span>
+
+            <p>
+              A space for discovering Indian Knowledge Systems,
+              exchanging perspectives and keeping India's rich
+              intellectual heritage alive through conversations.
+            </p>
+
+            <Link to="/about" className="sv-footer__brand-link">
+              Discover SabhaVerse
+              <i className="bi bi-arrow-up-right" />
+            </Link>
           </div>
-          
-          <div className="col-md-2 mb-4 mb-md-0">
-            <h5 className="text-uppercase mb-4" style={{ color: '#FFC30B' }}>Explore</h5>
-            <ul className="list-unstyled">
-              <li className="mb-2"><Link to="/category/philosophy" className="text-white text-decoration-none">Philosophy</Link></li>
-              <li className="mb-2"><Link to="/category/ayurveda" className="text-white text-decoration-none">Ayurveda</Link></li>
-              <li className="mb-2"><Link to="/category/music" className="text-white text-decoration-none">Music</Link></li>
-              <li className="mb-2"><Link to="/category/history" className="text-white text-decoration-none">History</Link></li>
+
+          {/* EXPLORE */}
+
+          <div className="sv-footer__column">
+            <h3>Explore</h3>
+
+            <ul>
+              {categories.map(([name, slug]) => (
+                <li key={slug}>
+                  <Link to={`/category/${slug}`}>
+                    {name}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
-          
-          <div className="col-md-2 mb-4 mb-md-0">
-            <h5 className="text-uppercase mb-4" style={{ color: '#FFC30B' }}>Community</h5>
-            <ul className="list-unstyled">
-              <li className="mb-2"><Link to="/debates" className="text-white text-decoration-none">Debates</Link></li>
-              <li className="mb-2"><Link to="/scholars" className="text-white text-decoration-none">Scholars</Link></li>
-              <li className="mb-2"><Link to="/guidelines" className="text-white text-decoration-none">Guidelines</Link></li>
-              <li className="mb-2"><Link to="/faq" className="text-white text-decoration-none">FAQ</Link></li>
+
+          {/* COMMUNITY */}
+
+          <div className="sv-footer__column">
+            <h3>Community</h3>
+
+            <ul>
+              <li><Link to="/posts">Discussions</Link></li>
+              <li><Link to="/debates">Debates</Link></li>
+              <li><Link to="/saved">Saved posts</Link></li>
+              <li><Link to="/liked">Liked content</Link></li>
+              <li><Link to="/scholars">Scholars</Link></li>
+              <li><Link to="/guidelines">Guidelines</Link></li>
+              <li><Link to="/faq">FAQ</Link></li>
             </ul>
           </div>
-          
-          <div className="col-md-4">
-            <h5 className="text-uppercase mb-4" style={{ color: '#FFC30B' }}>Connect</h5>
-            <p>Join our newsletter to stay updated on the latest discussions and events.</p>
-            <div className="d-flex">
-              <input type="email" className="form-control me-2" placeholder="Your email" />
-              <button className="btn" style={{ backgroundColor: '#FF9933', color: 'white' }}>Subscribe</button>
-            </div>
-            <div className="mt-4">
-              <a href="http" className="text-white me-3"><i className="bi bi-facebook"></i></a>
-              <a href="http" className="text-white me-3"><i className="bi bi-twitter"></i></a>
-              <a href="http" className="text-white me-3"><i className="bi bi-instagram"></i></a>
-              <a href="http" className="text-white"><i className="bi bi-youtube"></i></a>
+
+          {/* CONNECT */}
+
+          <div className="sv-footer__connect">
+            <h3>Stay curious.</h3>
+
+            <p>
+              The pursuit of knowledge doesn't end here.
+              Explore new ideas, join discussions and contribute
+              your perspective.
+            </p>
+
+            <Link to="/posts" className="sv-footer__connect-link">
+              Explore discussions
+              <i className="bi bi-arrow-right" />
+            </Link>
+
+            <div className="sv-footer__quote">
+              <span>विद्या</span>
+              <p>Knowledge is a journey, not a destination.</p>
             </div>
           </div>
+
         </div>
-        
-        <hr className="my-4" style={{ backgroundColor: '#FFC30B', opacity: 0.5 }} />
-        
-        <div className="row align-items-center">
-          <div className="col-md-6 text-center text-md-start">
-            <p className="mb-0">© 2023 SabhaVerse. All rights reserved.</p>
+
+      </div>
+
+      {/* BOTTOM BAR */}
+
+      <div className="sv-footer__bottom">
+        <div className="sv-footer__bottom-inner">
+
+          <span className="sv-footer__copyright">
+            © {currentYear} SabhaVerse. All rights reserved.
+          </span>
+
+          <div className="sv-footer__legal">
+            <Link to="/terms">Terms</Link>
+            <Link to="/privacy">Privacy</Link>
+            <Link to="/contact">Contact</Link>
           </div>
-          <div className="col-md-6 text-center text-md-end">
-            <ul className="list-inline mb-0">
-              <li className="list-inline-item"><Link to="/terms" className="text-white text-decoration-none">Terms</Link></li>
-              <li className="list-inline-item ms-3"><Link to="/privacy" className="text-white text-decoration-none">Privacy</Link></li>
-              <li className="list-inline-item ms-3"><Link to="/contact" className="text-white text-decoration-none">Contact</Link></li>
-            </ul>
-          </div>
+
+          <Link to="/" className="sv-footer__back-top">
+            Back to top
+            <i className="bi bi-arrow-up" />
+          </Link>
+
         </div>
       </div>
+
     </footer>
   );
 };

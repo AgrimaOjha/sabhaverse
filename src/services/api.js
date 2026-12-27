@@ -71,15 +71,23 @@ export const postService = {
   getLikedPosts: () =>
   API.get('/api/posts/liked'),
   getAllPosts: (
-    page = 1,
-    limit = 10,
-    category,
-    sortBy = 'createdAt',
-    order = 'desc'
-  ) =>
-    API.get('/api/posts', {
-      params: { page, limit, category, sortBy, order }
-    }),
+  page = 1,
+  limit = 10,
+  category,
+  sortBy = 'createdAt',
+  order = 'desc',
+  search = ''
+) =>
+  API.get('/api/posts', {
+    params: {
+      page,
+      limit,
+      category,
+      sortBy,
+      order,
+      search
+    }
+  }),
 
   getPostById: (id) =>
     API.get(`/api/posts/${id}`),
