@@ -20,66 +20,53 @@ const CreatePost = ({ user }) => {
     }
   }, [user, navigate]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
+  
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  setError('');
+  setSuccess('');
 
-    if (!title.trim() || !content.trim()) {
-      return setError('Title and content are required');
+  if (!title.trim() || !content.trim()) {
+    setError('Title and content are required');
+    return;
+  }
+
+  const token = localStorage.getItem('token');
+
+  if (!token) {
+    setError('Please log in before publishing.');
+    navigate('/login');
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const response = await postService.createPost({
+      title: title.trim(),
+      content: content.trim(),
+      category
+    });
+
+    if (!response?.data?.id) {
+      throw new Error('The server did not confirm post creation.');
     }
 
-    setLoading(true);
-    try {
+    setSuccess('Post published successfully!');
+    navigate(`/post/${response.data.id}`);
 
-      const token = localStorage.getItem('token');
-      
+  } catch (err) {
+    console.error('Post creation failed:', err);
 
-      const newPost = {
-        id: Date.now(), 
-        title,
-        excerpt: content.substring(0, 120) + '...',
-        content,
-        category,
-        author: user?.name || 'Anonymous User',
-        upvotes: 0,
-        commentCount: 0,
-        createdAt: new Date().toISOString()
-      };
-      
-
-      const savedPosts = JSON.parse(localStorage.getItem('userPosts') || '[]');
-      savedPosts.push(newPost);
-      localStorage.setItem('userPosts', JSON.stringify(savedPosts));
-      
-      if (token) {
-        try {
-          const res = await postService.createPost({ title, category, content });
-          setSuccess('Post created successfully');
-        
-          if (res?.data?.id) {
-            navigate(`/post/${res.data.id}`);
-          } else {
-         
-            setTimeout(() => navigate('/posts'), 800);
-          }
-        } catch (error) {
-          console.log('API error, but post saved locally:', error);
-          setSuccess('Post saved locally. Backend sync failed.');
-          setTimeout(() => navigate('/posts'), 800);
-        }
-      } else {
-
-        setSuccess('Post created successfully (local only).');
-        setTimeout(() => navigate('/posts'), 800);
-      }
-    } catch (err) {
-      console.error(err);
-      setError(err?.response?.data?.message || 'Failed to create post. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    setError(
+      err.response?.data?.message ||
+      err.message ||
+      'Unable to publish post. Please try again.'
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="container py-4">

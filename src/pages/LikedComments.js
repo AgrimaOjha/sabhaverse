@@ -1,208 +1,312 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { postService, commentService } from '../services/api';
 
 const LikedComments = () => {
-  const [liked, setLiked] = useState([]);
   const [likedPosts, setLikedPosts] = useState([]);
-  const [upvotedIds, setUpvotedIds] = useState([]);
+  const [likedComments, setLikedComments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [processing, setProcessing] = useState(null);
 
   useEffect(() => {
-    try {
-      const data = JSON.parse(localStorage.getItem('likedComments') || '[]');
-      setLiked(Array.isArray(data) ? data : []);
-    } catch {
-      setLiked([]);
-    }
-  }, []);
+    let active = true;
 
-  useEffect(() => {
-    try {
-      const ids = JSON.parse(localStorage.getItem('upvotedPosts') || '[]');
-      const userPosts = JSON.parse(localStorage.getItem('userPosts') || '[]');
-      const defaultPosts = [
-        {
-          id: 1,
-          title: 'The Philosophy of Advaita Vedanta',
-          excerpt: 'Exploring the non-dualistic approach to reality and consciousness...',
-          author: 'Adi Shankar',
-          category: 'Philosophy',
-          upvotes: 42,
-          commentCount: 15,
-          createdAt: '2023-06-15'
-        },
-        {
-          id: 2,
-          title: 'Ayurvedic Remedies for Modern Lifestyle',
-          excerpt: 'Ancient Ayurvedic practices for modern living...',
-          author: 'Charaka',
-          category: 'Ayurveda',
-          upvotes: 38,
-          commentCount: 12,
-          createdAt: '2023-06-12'
-        },
-        {
-          id: 3,
-          title: 'Vedic Mathematics Techniques Explained',
-          excerpt: 'Rapid calculations using Vedic methods...',
-          author: 'Bhaskaracharya',
-          category: 'Science',
-          upvotes: 50,
-          commentCount: 20,
-          createdAt: '2023-06-08'
+    const loadLikes = async () => {
+      try {
+        setLoading(true);
+        setError('');
+
+        const [postsResponse, commentsResponse] = await Promise.all([
+          postService.getLikedPosts(),
+          commentService.getLikedComments()
+        ]);
+
+        if (!active) return;
+
+        setLikedPosts(
+          Array.isArray(postsResponse.data?.posts)
+            ? postsResponse.data.posts
+            : []
+        );
+
+        setLikedComments(
+          Array.isArray(commentsResponse.data?.comments)
+            ? commentsResponse.data.comments
+            : []
+        );
+      } catch (err) {
+        if (!active) return;
+
+        if (err.response?.status === 401) {
+          setError('Please log in to see your liked posts and comments.');
+        } else {
+          setError(
+            err.response?.data?.message ||
+            'Unable to load your likes. Please try again.'
+          );
         }
-      ];
-      const allPosts = [...defaultPosts, ...userPosts];
-      const likedList = (Array.isArray(ids) ? ids : [])
-        .map((pid) => allPosts.find((p) => String(p.id) === String(pid)))
-        .filter(Boolean);
-      setUpvotedIds(Array.isArray(ids) ? ids : []);
-      setLikedPosts(likedList);
-    } catch {
-      setUpvotedIds([]);
-      setLikedPosts([]);
-    }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadLikes();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const removeFromSets = (item) => {
+  const handleUnlikePost = async (postId) => {
     try {
-      if (item.type === 'post') {
-        const key = `upvotedComments_${item.parentId}`;
-        const setArr = JSON.parse(localStorage.getItem(key) || '[]');
-        const nextArr = (Array.isArray(setArr) ? setArr : []).filter((id) => id !== item.commentId);
-        localStorage.setItem(key, JSON.stringify(nextArr));
-      } else if (item.type === 'debate') {
-        const key = `upvotedDebateReplies_${item.parentId}`;
-        const setArr = JSON.parse(localStorage.getItem(key) || '[]');
-        const nextArr = (Array.isArray(setArr) ? setArr : []).filter((id) => String(id) !== String(item.commentId));
-        localStorage.setItem(key, JSON.stringify(nextArr));
-      }
+      setProcessing(`post-${postId}`);
+      setError('');
+
+      await postService.upvotePost(postId);
+
+      setLikedPosts((previous) =>
+        previous.filter((post) => String(post.id) !== String(postId))
+      );
     } catch (err) {
-      console.warn('Failed to sync per-page upvoted set', err);
+      setError(
+        err.response?.data?.message || 'Unable to unlike this post.'
+      );
+    } finally {
+      setProcessing(null);
     }
   };
 
-  const handleUnlike = (idx) => {
+  const handleUnlikeComment = async (commentId) => {
     try {
-      const item = liked[idx];
-      const next = liked.filter((_, i) => i !== idx);
-      localStorage.setItem('likedComments', JSON.stringify(next));
-      setLiked(next);
-      if (item) removeFromSets(item);
+      setProcessing(`comment-${commentId}`);
+      setError('');
+
+      await commentService.upvoteComment(commentId);
+
+      setLikedComments((previous) =>
+        previous.filter(
+          (comment) => String(comment.id) !== String(commentId)
+        )
+      );
     } catch (err) {
-      console.error('Failed to unlike comment', err);
+      setError(
+        err.response?.data?.message || 'Unable to unlike this comment.'
+      );
+    } finally {
+      setProcessing(null);
     }
   };
 
-
-  const handleUnlikePost = (postId) => {
-    try {
-      const ids = JSON.parse(localStorage.getItem('upvotedPosts') || '[]');
-      const nextIds = (Array.isArray(ids) ? ids : []).filter((id) => String(id) !== String(postId));
-      localStorage.setItem('upvotedPosts', JSON.stringify(nextIds));
-      setUpvotedIds(nextIds);
-      setLikedPosts((prev) => prev.filter((p) => String(p.id) !== String(postId)));
-    } catch (err) {
-      console.error('Failed to unlike post', err);
-    }
+  const formatDate = (date) => {
+    if (!date) return '';
+    return new Date(date).toLocaleDateString();
   };
+
+  if (loading) {
+    return (
+      <div className="container py-5 text-center">
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading...</span>
+        </div>
+        <p className="mt-3 text-muted">Loading your likes...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="container py-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
+
+      <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <h1 className="lotus-header">Likes</h1>
-        <div className="d-flex gap-2">
-          <Link to="/posts" className="btn btn-outline-primary">Browse Posts</Link>
-          <Link to="/debates" className="btn btn-outline-secondary">Browse Debates</Link>
-        </div>
+
+        <Link to="/posts" className="btn btn-outline-primary">
+          Browse Posts
+        </Link>
       </div>
 
-      {/* Liked Posts */}
-      <div className="mb-5">
-        <h2 className="mb-3" style={{ color: 'var(--peacock-blue)' }}>Liked Posts</h2>
+      {error && (
+        <div className="alert alert-warning" role="alert">
+          {error}
+          {error.includes('log in') && (
+            <Link to="/login" className="ms-2">
+              Login
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* LIKED POSTS */}
+
+      <section className="mb-5">
+        <h2 className="mb-3" style={{ color: 'var(--peacock-blue)' }}>
+          Liked Posts
+          <span className="badge bg-secondary ms-2">
+            {likedPosts.length}
+          </span>
+        </h2>
+
         {likedPosts.length === 0 ? (
-          <div className="text-muted">No liked posts yet. Upvote a post to like it.</div>
+          <div className="sabha-card p-4 text-center">
+            <i className="bi bi-heart fs-2 text-muted"></i>
+            <p className="mt-3 mb-2">You haven't liked any posts yet.</p>
+            <Link to="/posts" className="btn btn-outline-primary btn-sm">
+              Discover Posts
+            </Link>
+          </div>
         ) : (
           <div className="row g-3">
             {likedPosts.map((post) => (
               <div key={post.id} className="col-md-6 col-lg-4">
                 <div className="sabha-card h-100">
+
                   <div className="sabha-card-header d-flex justify-content-between align-items-center">
-                    <span className="badge" style={{ backgroundColor: 'var(--saffron)' }}>{post.category || 'General'}</span>
-                    <small>{new Date(post.createdAt).toLocaleDateString()}</small>
+                    <span
+                      className="badge"
+                      style={{ backgroundColor: 'var(--saffron)' }}
+                    >
+                      {post.category || 'General'}
+                    </span>
+                    <small>{formatDate(post.createdAt)}</small>
                   </div>
+
                   <div className="sabha-card-body">
-                    <h5 className="card-title mb-2">
-                      <Link to={`/post/${post.id}`} className="text-decoration-none" style={{ color: 'var(--peacock-blue)' }}>
+                    <h5 className="card-title">
+                      <Link
+                        to={`/post/${post.id}`}
+                        className="text-decoration-none"
+                        style={{ color: 'var(--peacock-blue)' }}
+                      >
                         {post.title}
                       </Link>
                     </h5>
-                    {post.excerpt && <p className="card-text text-muted">{post.excerpt}</p>}
-                    <div className="d-flex justify-content-between align-items-center mt-3">
-                      <div>
-                        <span className="me-3">
-                          <i className="bi bi-hand-thumbs-up me-1"></i> {post.upvotes || 0}
-                        </span>
-                        <span>
-                          <i className="bi bi-chat-dots me-1"></i> {post.commentCount || 0}
-                        </span>
-                      </div>
-                      <small className="text-muted">By {post.author || 'Anonymous'}</small>
+
+                    {post.content && (
+                      <p className="card-text text-muted">
+                        {post.content.length > 180
+                          ? `${post.content.slice(0, 180)}...`
+                          : post.content}
+                      </p>
+                    )}
+
+                    <div className="d-flex justify-content-between mt-3">
+                      <span>
+                        <i className="bi bi-hand-thumbs-up me-1"></i>
+                        {post.upvotes || 0}
+                      </span>
+
+                      <span>
+                        <i className="bi bi-chat-dots me-1"></i>
+                        {post._count?.comments || 0}
+                      </span>
                     </div>
+
+                    <small className="text-muted d-block mt-2">
+                      By {post.author?.name || 'Anonymous'}
+                    </small>
                   </div>
+
                   <div className="p-3 d-flex justify-content-between align-items-center">
-                    <Link to={`/post/${post.id}`} className="btn btn-outline-primary btn-sm">Open</Link>
-                    <button className="btn btn-outline-secondary btn-sm" onClick={() => handleUnlikePost(post.id)}>
-                      <i className="bi bi-hand-thumbs-down me-1"></i> Unlike
+                    <Link
+                      to={`/post/${post.id}`}
+                      className="btn btn-outline-primary btn-sm"
+                    >
+                      Open Post
+                    </Link>
+
+                    <button
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={processing === `post-${post.id}`}
+                      onClick={() => handleUnlikePost(post.id)}
+                    >
+                      {processing === `post-${post.id}`
+                        ? 'Removing...'
+                        : 'Unlike'}
                     </button>
                   </div>
+
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Liked Comments */}
-      <div>
-        <h2 className="mb-3" style={{ color: 'var(--peacock-blue)' }}>Liked Comments</h2>
-        {liked.length === 0 ? (
-          <div className="text-center py-4">
-            <p className="mb-3">No liked comments yet.</p>
-            <Link to="/posts" className="btn btn-primary me-2">Discover posts</Link>
-            <Link to="/debates" className="btn btn-secondary">Explore debates</Link>
+      {/* LIKED COMMENTS */}
+
+      <section>
+        <h2 className="mb-3" style={{ color: 'var(--peacock-blue)' }}>
+          Liked Comments
+          <span className="badge bg-secondary ms-2">
+            {likedComments.length}
+          </span>
+        </h2>
+
+        {likedComments.length === 0 ? (
+          <div className="sabha-card p-4 text-center">
+            <i className="bi bi-chat-heart fs-2 text-muted"></i>
+            <p className="mt-3 mb-2">You haven't liked any comments yet.</p>
+            <Link to="/posts" className="btn btn-outline-primary btn-sm">
+              Explore Discussions
+            </Link>
           </div>
         ) : (
           <div className="row g-3">
-            {liked.map((item, idx) => (
-              <div key={`${item.type}-${item.parentId}-${item.commentId}-${idx}`} className="col-md-6 col-lg-4">
+            {likedComments.map((comment) => (
+              <div key={comment.id} className="col-md-6 col-lg-4">
                 <div className="indian-border h-100 d-flex flex-column">
+
                   <div className="sabha-card-body">
                     <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="badge" style={{ backgroundColor: item.type === 'post' ? 'var(--peacock-blue)' : 'var(--chakra-blue)' }}>
-                        {item.type === 'post' ? 'Post' : 'Debate'}
+                      <span
+                        className="badge"
+                        style={{ backgroundColor: 'var(--peacock-blue)' }}
+                      >
+                        Comment
                       </span>
-                      <small className="text-muted">{new Date(item.createdAt).toLocaleDateString()}</small>
+
+                      <small className="text-muted">
+                        {formatDate(comment.createdAt)}
+                      </small>
                     </div>
-                    <div className="mb-2 fw-bold">{item.author}</div>
-                    <p className="mb-2">{item.content}</p>
-                    <div className="small text-muted mb-3">{item.parentTitle ? item.parentTitle : `${item.type} #${item.parentId}`}</div>
+
+                    <div className="fw-bold mb-2">
+                      {comment.author?.name || 'Anonymous'}
+                    </div>
+
+                    <p className="mb-3">{comment.content}</p>
+
+                    <div className="small text-muted">
+                      On: {comment.post?.title || 'Post discussion'}
+                    </div>
                   </div>
+
                   <div className="mt-auto p-3 d-flex justify-content-between align-items-center">
-                    {item.type === 'post' ? (
-                      <Link to={`/post/${item.parentId}`} className="btn btn-outline-primary btn-sm">Open</Link>
-                    ) : (
-                      <Link to={`/debate/${item.parentId}`} className="btn btn-outline-primary btn-sm">Open</Link>
-                    )}
-                    <button className="btn btn-outline-secondary btn-sm" onClick={() => handleUnlike(idx)}>
-                      <i className="bi bi-hand-thumbs-down me-1"></i> Unlike
+                    <Link
+                      to={`/post/${comment.postId}`}
+                      className="btn btn-outline-primary btn-sm"
+                    >
+                      Open Discussion
+                    </Link>
+
+                    <button
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={processing === `comment-${comment.id}`}
+                      onClick={() => handleUnlikeComment(comment.id)}
+                    >
+                      {processing === `comment-${comment.id}`
+                        ? 'Removing...'
+                        : 'Unlike'}
                     </button>
                   </div>
+
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
+
     </div>
   );
 };

@@ -43,12 +43,16 @@ exports.getAllPosts = async (req, res) => {
 };
 
 
+
+
 exports.getPostById = async (req, res) => {
   try {
     const { id } = req.params;
-    
+    const userId = req.user?.id;
+
     const post = await prisma.post.findUnique({
       where: { id },
+
       include: {
         author: {
           select: {
@@ -58,33 +62,101 @@ exports.getPostById = async (req, res) => {
             reputation: true
           }
         },
-        comments: {
-          include: {
-            author: {
-              select: {
-                id: true,
-                name: true,
-                profileImage: true
-              }
-            }
-          },
-          orderBy: {
-            createdAt: 'desc'
+
+        ...(userId ? {
+          votes: {
+            where: { userId },
+            select: { id: true }
           }
+        } : {}),
+
+        _count: {
+          select: { comments: true }
         }
       }
     });
-    
+
     if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
+      return res.status(404).json({
+        message: 'Post not found.'
+      });
     }
-    
-    res.json(post);
+
+    // Fetch all comments for this post in one query.
+    const allComments = await prisma.comment.findMany({
+      where: { postId: id },
+
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            profileImage: true
+          }
+        },
+
+        ...(userId ? {
+          votes: {
+            where: { userId },
+            select: { id: true }
+          }
+        } : {})
+      },
+
+      orderBy: {
+        createdAt: 'asc'
+      }
+    });
+
+    // Convert flat records into a nested comment tree.
+    const commentMap = new Map();
+
+    allComments.forEach(comment => {
+      const {
+        votes,
+        ...commentData
+      } = comment;
+
+      commentMap.set(comment.id, {
+        ...commentData,
+        hasUpvoted: Boolean(votes?.length),
+        replies: []
+      });
+    });
+
+    const rootComments = [];
+
+    commentMap.forEach(comment => {
+      if (comment.parentId && commentMap.has(comment.parentId)) {
+        commentMap
+          .get(comment.parentId)
+          .replies.push(comment);
+      } else {
+        rootComments.push(comment);
+      }
+    });
+
+    const {
+      votes: postVotes,
+      ...postData
+    } = post;
+
+    res.json({
+      ...postData,
+      hasUpvoted: Boolean(postVotes?.length),
+      comments: rootComments
+    });
+
   } catch (error) {
     console.error('Get post by ID error:', error);
-    res.status(500).json({ message: 'Server error' });
+
+    res.status(500).json({
+      message: 'Unable to load post.'
+    });
   }
 };
+
+
 
 // Create a new post
 exports.createPost = async (req, res) => {
@@ -204,38 +276,159 @@ exports.deletePost = async (req, res) => {
 
 // Upvote a post
 exports.upvotePost = async (req, res) => {
-  try {
-    const { id } = req.params;
-    
-    const post = await prisma.post.findUnique({
-      where: { id },
-      select: { upvotes: true, authorId: true }
-    });
-    
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
-    
-    const updatedPost = await prisma.post.update({
-      where: { id },
-      data: {
-        upvotes: post.upvotes + 1
-      }
-    });
-    
+  const { id } = req.params;
+  const userId = req.user.id;
 
-    await prisma.user.update({
-      where: { id: post.authorId },
-      data: {
-        reputation: {
-          increment: 1
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+
+      const post = await tx.post.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          upvotes: true,
+          authorId: true
+        }
+      });
+
+      if (!post) {
+        return null;
+      }
+
+      const existingVote = await tx.postVote.findUnique({
+        where: {
+          userId_postId: {
+            userId,
+            postId: id
+          }
+        }
+      });
+
+      let updatedPost;
+      let hasUpvoted;
+
+      if (existingVote) {
+
+        await tx.postVote.delete({
+          where: { id: existingVote.id }
+        });
+
+        updatedPost = await tx.post.update({
+          where: { id },
+          data: {
+            upvotes: { decrement: 1 }
+          }
+        });
+
+        if (post.authorId !== userId) {
+          await tx.user.update({
+            where: { id: post.authorId },
+            data: {
+              reputation: { decrement: 1 }
+            }
+          });
+        }
+
+        hasUpvoted = false;
+
+      } else {
+
+        await tx.postVote.create({
+          data: {
+            userId,
+            postId: id
+          }
+        });
+
+        updatedPost = await tx.post.update({
+          where: { id },
+          data: {
+            upvotes: { increment: 1 }
+          }
+        });
+
+        if (post.authorId !== userId) {
+          await tx.user.update({
+            where: { id: post.authorId },
+            data: {
+              reputation: { increment: 1 }
+            }
+          });
+        }
+
+        hasUpvoted = true;
+      }
+
+      return {
+        upvotes: updatedPost.upvotes,
+        hasUpvoted
+      };
+    });
+
+    if (!result) {
+      return res.status(404).json({
+        message: 'Post not found'
+      });
+    }
+
+    res.json(result);
+
+  } catch (error) {
+    console.error('Post vote error:', error);
+
+    if (error.code === 'P2002') {
+      return res.status(409).json({
+        message: 'Vote changed concurrently. Please refresh and try again.'
+      });
+    }
+
+    res.status(500).json({
+      message: 'Unable to update post vote'
+    });
+  }
+};
+// Get posts upvoted by the logged-in user
+exports.getLikedPosts = async (req, res) => {
+  try {
+    const votes = await prisma.postVote.findMany({
+      where: {
+        userId: req.user.id
+      },
+      orderBy: {
+        createdAt: 'desc'
+      },
+      include: {
+        post: {
+          include: {
+            author: {
+              select: {
+                id: true,
+                name: true,
+                profileImage: true
+              }
+            },
+            _count: {
+              select: {
+                comments: true
+              }
+            }
+          }
         }
       }
     });
-    
-    res.json(updatedPost);
+
+    const posts = votes
+      .filter((vote) => vote.post)
+      .map((vote) => ({
+        ...vote.post,
+        likedAt: vote.createdAt
+      }));
+
+    res.json({ posts });
   } catch (error) {
-    console.error('Upvote post error:', error);
-    res.status(500).json({ message: 'Server error' });
+    console.error('Get liked posts error:', error);
+    res.status(500).json({
+      message: 'Unable to fetch liked posts.'
+    });
   }
 };
