@@ -1,152 +1,520 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { postService } from '../../services/api';
+import './create-post.css';
+
+// ==================================================
+// POST CATEGORIES
+// ==================================================
+
+const CATEGORIES = [
+  {
+    value: 'philosophy',
+    label: 'Philosophy',
+    description: 'Ideas, schools of thought and the nature of existence.',
+    icon: 'bi-book'
+  },
+  {
+    value: 'ayurveda',
+    label: 'Ayurveda',
+    description: 'Traditional approaches to health and wellbeing.',
+    icon: 'bi-heart-pulse'
+  },
+  {
+    value: 'music',
+    label: 'Music',
+    description: 'Raga, rhythm, instruments and musical traditions.',
+    icon: 'bi-music-note-beamed'
+  },
+  {
+    value: 'history',
+    label: 'History',
+    description: 'Stories, texts and events that shaped India.',
+    icon: 'bi-hourglass-split'
+  },
+  {
+    value: 'yoga',
+    label: 'Yoga',
+    description: 'Movement, discipline, philosophy and awareness.',
+    icon: 'bi-person'
+  },
+  {
+    value: 'architecture',
+    label: 'Architecture',
+    description: 'India’s built heritage, design and spatial traditions.',
+    icon: 'bi-building'
+  },
+  {
+    value: 'literature',
+    label: 'Literature',
+    description: 'Classical texts, poetry and literary traditions.',
+    icon: 'bi-journal-richtext'
+  },
+  {
+    value: 'science',
+    label: 'Science',
+    description: 'Mathematics, astronomy and scientific discovery.',
+    icon: 'bi-lightbulb'
+  }
+];
+
+// ==================================================
+// CREATE POST COMPONENT
+// ==================================================
 
 const CreatePost = ({ user }) => {
   const navigate = useNavigate();
+
+  // Form state
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('philosophy');
   const [content, setContent] = useState('');
+
+  // Submission state
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // ==================================================
+  // AUTHENTICATION CHECK
+  // ==================================================
+
   useEffect(() => {
-
     if (!user) {
+      const timeout = setTimeout(() => {
+        navigate('/login', { replace: true });
+      }, 100);
 
-      const t = setTimeout(() => navigate('/login'), 100);
-      return () => clearTimeout(t);
+      return () => clearTimeout(timeout);
     }
   }, [user, navigate]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
+  // ==================================================
+  // SELECTED CATEGORY DETAILS
+  // ==================================================
 
-    if (!title.trim() || !content.trim()) {
-      return setError('Title and content are required');
+  const selectedCategory = CATEGORIES.find(
+    (item) => item.value === category
+  );
+
+  // ==================================================
+  // FORM VALIDATION
+  // ==================================================
+
+  const validateForm = () => {
+    if (!title.trim()) {
+      return 'Please enter a title for your post.';
+    }
+
+    if (!content.trim()) {
+      return 'Please write some content before publishing.';
+    }
+
+    if (title.trim().length < 5) {
+      return 'Your title should contain at least 5 characters.';
+    }
+
+    if (content.trim().length < 20) {
+      return 'Please expand your post to at least 20 characters.';
+    }
+
+    return '';
+  };
+
+  // ==================================================
+  // SUBMIT POST
+  // ==================================================
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (loading) return;
+
+    setError('');
+
+    const validationError = validateForm();
+
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    const token = localStorage.getItem('token');
+
+    if (!token) {
+      setError('Please log in before publishing.');
+      navigate('/login');
+      return;
     }
 
     setLoading(true);
+
     try {
+      const response = await postService.createPost({
+        title: title.trim(),
+        content: content.trim(),
+        category
+      });
 
-      const token = localStorage.getItem('token');
-      
-
-      const newPost = {
-        id: Date.now(), 
-        title,
-        excerpt: content.substring(0, 120) + '...',
-        content,
-        category,
-        author: user?.name || 'Anonymous User',
-        upvotes: 0,
-        commentCount: 0,
-        createdAt: new Date().toISOString()
-      };
-      
-
-      const savedPosts = JSON.parse(localStorage.getItem('userPosts') || '[]');
-      savedPosts.push(newPost);
-      localStorage.setItem('userPosts', JSON.stringify(savedPosts));
-      
-      if (token) {
-        try {
-          const res = await postService.createPost({ title, category, content });
-          setSuccess('Post created successfully');
-        
-          if (res?.data?.id) {
-            navigate(`/post/${res.data.id}`);
-          } else {
-         
-            setTimeout(() => navigate('/posts'), 800);
-          }
-        } catch (error) {
-          console.log('API error, but post saved locally:', error);
-          setSuccess('Post saved locally. Backend sync failed.');
-          setTimeout(() => navigate('/posts'), 800);
-        }
-      } else {
-
-        setSuccess('Post created successfully (local only).');
-        setTimeout(() => navigate('/posts'), 800);
+      if (!response?.data?.id) {
+        throw new Error(
+          'The server did not confirm post creation.'
+        );
       }
+
+      // Open the newly created database post.
+      navigate(`/post/${response.data.id}`);
+
     } catch (err) {
-      console.error(err);
-      setError(err?.response?.data?.message || 'Failed to create post. Please try again.');
+      console.error('Post creation failed:', err);
+
+      setError(
+        err.response?.data?.message ||
+        err.message ||
+        'Unable to publish your post. Please try again.'
+      );
+
     } finally {
       setLoading(false);
     }
   };
 
+  // ==================================================
+  // CANCEL
+  // ==================================================
+
+  const handleCancel = () => {
+    if (loading) return;
+
+    navigate(-1);
+  };
+
+  // ==================================================
+  // RENDER
+  // ==================================================
+
   return (
-    <div className="container py-4">
-      <div className="row justify-content-center">
-        <div className="col-lg-8">
-          <div className="indian-border p-4">
-            <h2 className="lotus-header mb-3">Create New Post</h2>
-            <p className="text-muted mb-4">Share your thoughts with the community.</p>
+    <div className="sv-create-post">
 
-            {error && <div className="alert alert-danger" role="alert">{error}</div>}
-            {success && <div className="alert alert-success" role="alert">{success}</div>}
+      <div className="sv-create-post__container">
 
-            <form onSubmit={handleSubmit}>
-              <div className="mb-3">
-                <label className="form-label">Title</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Enter a clear, descriptive title"
-                  required
-                />
-              </div>
+        {/* BREADCRUMB */}
 
-              <div className="mb-3">
-                <label className="form-label">Category</label>
-                <select
-                  className="form-select"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                >
-                  <option value="philosophy">Philosophy</option>
-                  <option value="ayurveda">Ayurveda</option>
-                  <option value="music">Music</option>
-                  <option value="history">History</option>
-                  <option value="yoga">Yoga</option>
-                  <option value="architecture">Architecture</option>
-                  <option value="literature">Literature</option>
-                  <option value="science">Science</option>
-                </select>
-              </div>
+        <div className="sv-create-post__breadcrumb">
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={loading}
+          >
+            <i className="bi bi-arrow-left" />
+            Back
+          </button>
 
-              <div className="mb-3">
-                <label className="form-label">Content</label>
-                <textarea
-                  className="form-control"
-                  rows="8"
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="Write your post here..."
-                  required
-                ></textarea>
-              </div>
+          <span>/</span>
 
-              <div className="d-flex justify-content-between align-items-center">
-                <button type="submit" className="btn btn-primary" disabled={loading}>
-                  {loading ? 'Publishing...' : 'Publish'}
-                </button>
-                <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(-1)} disabled={loading}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
+          <span>Create a post</span>
         </div>
+
+        {/* PAGE INTRODUCTION */}
+
+        <header className="sv-create-post__intro">
+
+          <span className="sv-create-post__eyebrow">
+            <i className="bi bi-feather" />
+            Your ideas belong here
+          </span>
+
+          <h1>Share what you know.</h1>
+
+          <p>
+            Every meaningful conversation begins with an idea.
+            Share your knowledge, ask a question or introduce
+            a perspective to the SabhaVerse community.
+          </p>
+
+        </header>
+
+        {/* MAIN FORM LAYOUT */}
+
+        <div className="sv-create-post__layout">
+
+          <main className="sv-create-post__main">
+
+            <form
+              onSubmit={handleSubmit}
+              className="sv-create-post__form"
+            >
+
+              {/* FORM HEADER */}
+
+              <div className="sv-create-post__form-heading">
+
+                <div className="sv-create-post__form-icon">
+                  <i className="bi bi-journal-plus" />
+                </div>
+
+                <div>
+                  <span>New contribution</span>
+                  <h2>Create a discussion</h2>
+                </div>
+
+              </div>
+
+              {/* ERROR MESSAGE */}
+
+              {error && (
+                <div
+                  className="sv-create-post__alert"
+                  role="alert"
+                >
+                  <i className="bi bi-exclamation-circle" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {/* TITLE */}
+
+              <div className="sv-create-post__field">
+
+                <div className="sv-create-post__label-row">
+                  <label htmlFor="sv-post-title">
+                    Post title
+                    <span className="sv-required">*</span>
+                  </label>
+
+                  <span>{title.length} characters</span>
+                </div>
+
+                <input
+                  id="sv-post-title"
+                  type="text"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Give your discussion a clear, meaningful title..."
+                  required
+                  disabled={loading}
+                />
+
+                <small>
+                  Choose a title that helps readers understand your idea.
+                </small>
+
+              </div>
+
+              {/* CATEGORY */}
+
+              <div className="sv-create-post__field">
+
+                <div className="sv-create-post__label-row">
+                  <label htmlFor="sv-post-category">
+                    Knowledge category
+                    <span className="sv-required">*</span>
+                  </label>
+                </div>
+
+                <select
+                  id="sv-post-category"
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                  required
+                  disabled={loading}
+                >
+                  {CATEGORIES.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+
+                {selectedCategory && (
+                  <div className="sv-create-post__category-info">
+
+                    <span>
+                      <i className={`bi ${selectedCategory.icon}`} />
+                    </span>
+
+                    <div>
+                      <strong>{selectedCategory.label}</strong>
+                      <small>{selectedCategory.description}</small>
+                    </div>
+
+                  </div>
+                )}
+
+              </div>
+
+              {/* CONTENT */}
+
+              <div className="sv-create-post__field">
+
+                <div className="sv-create-post__label-row">
+                  <label htmlFor="sv-post-content">
+                    Your contribution
+                    <span className="sv-required">*</span>
+                  </label>
+
+                  <span>{content.length} characters</span>
+                </div>
+
+                <textarea
+                  id="sv-post-content"
+                  rows="11"
+                  value={content}
+                  onChange={(event) => setContent(event.target.value)}
+                  placeholder={
+                    'Begin with your idea...\n\n' +
+                    'Explain the context, share your reasoning, ' +
+                    'and support your perspective with examples or evidence.'
+                  }
+                  required
+                  disabled={loading}
+                />
+
+                <div className="sv-create-post__writing-tip">
+                  <i className="bi bi-lightbulb" />
+
+                  <span>
+                    Thoughtful explanations and supporting evidence
+                    make discussions more valuable.
+                  </span>
+                </div>
+
+              </div>
+
+              {/* FORM FOOTER */}
+
+              <div className="sv-create-post__footer">
+
+                <div className="sv-create-post__footer-note">
+                  <i className="bi bi-shield-check" />
+
+                  <span>
+                    Your contribution will be visible to the community.
+                  </span>
+                </div>
+
+                <div className="sv-create-post__actions">
+
+                  <button
+                    type="button"
+                    className="sv-create-post__cancel"
+                    onClick={handleCancel}
+                    disabled={loading}
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="sv-create-post__publish"
+                    disabled={
+                      loading ||
+                      !title.trim() ||
+                      !content.trim()
+                    }
+                  >
+                    {loading ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm"
+                          aria-hidden="true"
+                        />
+                        Publishing...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-send" />
+                        Publish post
+                      </>
+                    )}
+                  </button>
+
+                </div>
+
+              </div>
+
+            </form>
+
+          </main>
+
+          {/* SIDEBAR */}
+
+          <aside className="sv-create-post__sidebar">
+
+            {/* WRITING GUIDE */}
+
+            <section className="sv-create-post__sidebar-card">
+
+              <div className="sv-create-post__sidebar-heading">
+                <span>
+                  <i className="bi bi-journal-check" />
+                </span>
+
+                <div>
+                  <small>A little guidance</small>
+                  <h3>Writing a good post</h3>
+                </div>
+              </div>
+
+              <div className="sv-create-post__guide-list">
+
+                <div>
+                  <span>01</span>
+                  <p>Start with one clear idea or question.</p>
+                </div>
+
+                <div>
+                  <span>02</span>
+                  <p>Organise your thoughts into meaningful paragraphs.</p>
+                </div>
+
+                <div>
+                  <span>03</span>
+                  <p>Use examples and evidence to support your ideas.</p>
+                </div>
+
+                <div>
+                  <span>04</span>
+                  <p>Keep your language respectful and constructive.</p>
+                </div>
+
+              </div>
+
+            </section>
+
+            {/* COMMUNITY NOTE */}
+
+            <section className="sv-create-post__sidebar-card sv-create-post__community-card">
+
+              <div className="sv-create-post__community-symbol">
+                <span>विद्या</span>
+              </div>
+
+              <h3>Knowledge grows when it is shared.</h3>
+
+              <p>
+                Add your perspective to a living conversation
+                around India's rich intellectual heritage.
+              </p>
+
+            </section>
+
+            {/* RETURN LINK */}
+
+            <Link
+              to="/posts"
+              className="sv-create-post__sidebar-link"
+            >
+              Explore community discussions
+              <i className="bi bi-arrow-up-right" />
+            </Link>
+
+          </aside>
+
+        </div>
+
       </div>
+
     </div>
   );
 };

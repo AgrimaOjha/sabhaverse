@@ -2,11 +2,11 @@ generator client {
   provider = "prisma-client-js"
   output   = "../src/generated/prisma"
 }
+
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
-
 
 model User {
   id            String        @id @default(uuid())
@@ -22,35 +22,47 @@ model User {
   debates       Debate[]
   debateReplies DebateReply[]
   posts         Post[]
+  postVotes     PostVote[]
+  commentVotes  CommentVote[]
+  savedPosts    SavedPost[]
 }
 
 model Post {
-  id        String    @id @default(uuid())
+  id        String      @id @default(uuid())
   title     String
-  content   String
+  content   String      @db.LongText
   category  String
   imageUrl  String?
-  upvotes   Int       @default(0)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  upvotes   Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
   authorId  String
   comments  Comment[]
-  author    User      @relation(fields: [authorId], references: [id])
+  author    User        @relation(fields: [authorId], references: [id])
+  votes     PostVote[]
+  savedBy   SavedPost[]
 
   @@index([authorId], map: "Post_authorId_fkey")
 }
 
 model Comment {
   id        String   @id @default(uuid())
-  content   String
+  content   String   @db.LongText
   upvotes   Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   authorId  String
   postId    String
-  author    User     @relation(fields: [authorId], references: [id])
-  post      Post     @relation(fields: [postId], references: [id])
+  parentId  String?
 
+  author User          @relation(fields: [authorId], references: [id])
+  post   Post          @relation(fields: [postId], references: [id])
+  votes  CommentVote[]
+
+  parent  Comment?  @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentThread")
+
+  @@index([parentId])
   @@index([authorId], map: "Comment_authorId_fkey")
   @@index([postId], map: "Comment_postId_fkey")
 }
@@ -58,7 +70,7 @@ model Comment {
 model Debate {
   id          String        @id @default(uuid())
   title       String
-  description String
+  description String        @db.LongText
   category    String
   imageUrl    String?
   upvotes     Int           @default(0)
@@ -91,4 +103,44 @@ enum Role {
   PROPONENT
   OPPONENT
   NEUTRAL
+}
+
+model PostVote {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model CommentVote {
+  id        String   @id @default(uuid())
+  userId    String
+  commentId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, commentId])
+  @@index([commentId])
+}
+
+model SavedPost {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@index([postId])
 }

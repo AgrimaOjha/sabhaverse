@@ -1,0 +1,722 @@
+
+/* ==========================================
+   SABHAVERSE 2.0 — CREATE POST
+========================================== */
+
+.sv-create-post {
+  --create-ink: #173b53;
+  --create-blue: #164f75;
+  --create-blue-dark: #103c5c;
+  --create-gold: #c79a51;
+  --create-cream: #faf7ef;
+  --create-paper: #fffefa;
+  --create-muted: #747b7d;
+  --create-border: #e8e1d5;
+
+  min-height: 75vh;
+  padding: 36px 0 90px;
+  background: var(--create-cream);
+  color: var(--create-ink);
+}
+
+.sv-create-post__container {
+  width: min(1160px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+/* ==========================================
+   BREADCRUMB
+========================================== */
+
+.sv-create-post__breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 31px;
+  color: #a09b90;
+  font-size: 0.8rem;
+}
+
+.sv-create-post__breadcrumb button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--create-blue);
+  font-size: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sv-create-post__breadcrumb button:hover:not(:disabled) {
+  color: var(--create-gold);
+}
+
+.sv-create-post__breadcrumb button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   INTRODUCTION
+========================================== */
+
+.sv-create-post__intro {
+  max-width: 730px;
+  margin-bottom: 33px;
+}
+
+.sv-create-post__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+  color: #9a7442;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.sv-create-post__intro h1 {
+  margin: 0;
+  color: var(--create-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.4rem, 4.6vw, 3.55rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.12;
+}
+
+.sv-create-post__intro p {
+  max-width: 650px;
+  margin: 14px 0 0;
+  color: var(--create-muted);
+  font-size: 0.98rem;
+  line-height: 1.8;
+}
+
+/* ==========================================
+   MAIN LAYOUT
+========================================== */
+
+.sv-create-post__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 295px;
+  align-items: start;
+  gap: 25px;
+}
+
+.sv-create-post__main {
+  min-width: 0;
+}
+
+/* ==========================================
+   FORM CONTAINER
+========================================== */
+
+.sv-create-post__form {
+  padding: 31px;
+  border: 1px solid var(--create-border);
+  border-radius: 7px;
+  background: var(--create-paper);
+  box-shadow: 0 8px 26px rgba(36, 48, 48, 0.045);
+}
+
+.sv-create-post__form-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 29px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--create-border);
+}
+
+.sv-create-post__form-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 47px;
+  height: 47px;
+  border: 1px solid #ebdfc9;
+  border-radius: 50%;
+  background: #f3ebdd;
+  color: #987143;
+  font-size: 1.2rem;
+}
+
+.sv-create-post__form-heading > div:last-child > span {
+  display: block;
+  margin-bottom: 4px;
+  color: #a17c4c;
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sv-create-post__form-heading h2 {
+  margin: 0;
+  color: var(--create-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+}
+
+/* ==========================================
+   ALERT
+========================================== */
+
+.sv-create-post__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 23px;
+  padding: 13px 15px;
+  border: 1px solid #e6c3b9;
+  border-radius: 5px;
+  background: #fff3ee;
+  color: #984b3d;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.sv-create-post__alert i {
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+/* ==========================================
+   FORM FIELDS
+========================================== */
+
+.sv-create-post__field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 25px;
+}
+
+.sv-create-post__label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.sv-create-post__label-row label {
+  margin: 0;
+  color: var(--create-ink);
+  font-size: 0.87rem;
+  font-weight: 750;
+}
+
+.sv-create-post__label-row > span {
+  color: #93968e;
+  font-size: 0.69rem;
+  white-space: nowrap;
+}
+
+.sv-required {
+  margin-left: 4px;
+  color: #b75b4a;
+}
+
+.sv-create-post__field input,
+.sv-create-post__field select,
+.sv-create-post__field textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--create-border);
+  border-radius: 5px;
+  outline: none;
+  background: #ffffff;
+  color: var(--create-ink);
+  font-family: inherit;
+  font-size: 0.9rem;
+  transition:
+    border-color 170ms ease,
+    box-shadow 170ms ease,
+    background 170ms ease;
+}
+
+.sv-create-post__field input,
+.sv-create-post__field select {
+  min-height: 49px;
+  padding: 11px 14px;
+}
+
+.sv-create-post__field textarea {
+  min-height: 245px;
+  padding: 15px 16px;
+  resize: vertical;
+  line-height: 1.8;
+}
+
+.sv-create-post__field input::placeholder,
+.sv-create-post__field textarea::placeholder {
+  color: #a1a29c;
+}
+
+.sv-create-post__field input:focus,
+.sv-create-post__field select:focus,
+.sv-create-post__field textarea:focus {
+  border-color: #a98554;
+  background: #fffefa;
+  box-shadow: 0 0 0 3px rgba(169, 133, 84, 0.12);
+}
+
+.sv-create-post__field input:disabled,
+.sv-create-post__field select:disabled,
+.sv-create-post__field textarea:disabled {
+  background: #f6f3eb;
+  cursor: not-allowed;
+}
+
+.sv-create-post__field > small {
+  color: #93968e;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   CATEGORY INFORMATION
+========================================== */
+
+.sv-create-post__category-info {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border: 1px solid #ebe3d5;
+  border-radius: 5px;
+  background: #faf7ef;
+}
+
+.sv-create-post__category-info > span {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f0e7d7;
+  color: #977345;
+}
+
+.sv-create-post__category-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sv-create-post__category-info strong {
+  color: var(--create-ink);
+  font-size: 0.78rem;
+}
+
+.sv-create-post__category-info small {
+  color: var(--create-muted);
+  font-size: 0.71rem;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   WRITING TIP
+========================================== */
+
+.sv-create-post__writing-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #898d83;
+  font-size: 0.73rem;
+  line-height: 1.6;
+}
+
+.sv-create-post__writing-tip i {
+  flex-shrink: 0;
+  color: #a98554;
+  font-size: 0.9rem;
+}
+
+/* ==========================================
+   FORM FOOTER
+========================================== */
+
+.sv-create-post__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 19px;
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid var(--create-border);
+}
+
+.sv-create-post__footer-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #858c86;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.sv-create-post__footer-note i {
+  color: #39866a;
+  font-size: 0.9rem;
+}
+
+.sv-create-post__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* CANCEL */
+
+.sv-create-post__cancel {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 45px;
+  padding: 10px 17px;
+  border: 1px solid #d7d3c9;
+  border-radius: 4px;
+  background: transparent;
+  color: #657277;
+  font-family: inherit;
+  font-size: 0.81rem;
+  font-weight: 650;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+  cursor: pointer;
+}
+
+.sv-create-post__cancel:hover:not(:disabled) {
+  border-color: #b9b2a5;
+  background: #f6f3eb;
+  color: var(--create-ink);
+}
+
+.sv-create-post__cancel:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* PUBLISH */
+
+.sv-create-post__publish {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 45px;
+  padding: 11px 19px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--create-blue);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  box-shadow: 0 5px 14px rgba(22, 79, 117, 0.14);
+  transition:
+    transform 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+  cursor: pointer;
+}
+
+.sv-create-post__publish:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--create-blue-dark);
+  box-shadow: 0 8px 18px rgba(22, 79, 117, 0.19);
+}
+
+.sv-create-post__publish:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   SIDEBAR
+========================================== */
+
+.sv-create-post__sidebar {
+  position: sticky;
+  top: 100px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sv-create-post__sidebar-card {
+  padding: 21px;
+  border: 1px solid var(--create-border);
+  border-radius: 6px;
+  background: var(--create-paper);
+  box-shadow: 0 6px 19px rgba(36, 48, 48, 0.035);
+}
+
+.sv-create-post__sidebar-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 17px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--create-border);
+}
+
+.sv-create-post__sidebar-heading > span {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #f3e9d9;
+  color: #987143;
+  font-size: 1rem;
+}
+
+.sv-create-post__sidebar-heading small {
+  display: block;
+  margin-bottom: 3px;
+  color: #a17c4c;
+  font-size: 0.61rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sv-create-post__sidebar-heading h3 {
+  margin: 0;
+  color: var(--create-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+/* WRITING GUIDE */
+
+.sv-create-post__guide-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.sv-create-post__guide-list > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f0ece4;
+}
+
+.sv-create-post__guide-list > div:first-child {
+  padding-top: 0;
+}
+
+.sv-create-post__guide-list > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.sv-create-post__guide-list > div > span {
+  flex-shrink: 0;
+  color: #b08a57;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.sv-create-post__guide-list p {
+  margin: 0;
+  color: #626d70;
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+/* COMMUNITY CARD */
+
+.sv-create-post__community-card {
+  padding: 25px 21px;
+  background:
+    radial-gradient(
+      circle at 90% 12%,
+      rgba(199, 154, 81, 0.11),
+      transparent 34%
+    ),
+    var(--create-paper);
+}
+
+.sv-create-post__community-symbol {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 17px;
+  border: 1px solid #e6d7bb;
+  border-radius: 50%;
+  background: #f4ead9;
+  color: #967144;
+}
+
+.sv-create-post__community-symbol span {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+}
+
+.sv-create-post__community-card h3 {
+  margin: 0 0 10px;
+  color: var(--create-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.34rem;
+  line-height: 1.4;
+}
+
+.sv-create-post__community-card > p {
+  margin: 0;
+  color: var(--create-muted);
+  font-size: 0.8rem;
+  line-height: 1.75;
+}
+
+/* SIDEBAR LINK */
+
+.sv-create-post__sidebar-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--create-border);
+  border-radius: 5px;
+  color: var(--create-blue);
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.sv-create-post__sidebar-link:hover {
+  border-color: #c5b28e;
+  background: var(--create-paper);
+  color: var(--create-blue-dark);
+}
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 991px) {
+  .sv-create-post__layout {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 18px;
+  }
+
+  .sv-create-post__form {
+    padding: 25px;
+  }
+}
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 760px) {
+  .sv-create-post {
+    padding: 25px 0 65px;
+  }
+
+  .sv-create-post__container {
+    width: calc(100% - 34px);
+  }
+
+  .sv-create-post__layout {
+    grid-template-columns: 1fr;
+    gap: 27px;
+  }
+
+  .sv-create-post__sidebar {
+    position: static;
+  }
+
+  .sv-create-post__intro h1 {
+    font-size: clamp(2.25rem, 9vw, 3rem);
+  }
+
+  .sv-create-post__form {
+    padding: 21px;
+  }
+
+  .sv-create-post__field textarea {
+    min-height: 210px;
+  }
+}
+
+@media (max-width: 520px) {
+  .sv-create-post__intro p {
+    font-size: 0.9rem;
+  }
+
+  .sv-create-post__form {
+    padding: 17px;
+  }
+
+  .sv-create-post__form-heading h2 {
+    font-size: 1.35rem;
+  }
+
+  .sv-create-post__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sv-create-post__actions {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+  }
+
+  .sv-create-post__cancel,
+  .sv-create-post__publish {
+    width: 100%;
+  }
+
+  .sv-create-post__label-row {
+    align-items: flex-start;
+  }
+
+  .sv-create-post__field input,
+  .sv-create-post__field select {
+    min-height: 46px;
+  }
+}
+
+/* ==========================================
+   ACCESSIBILITY
+========================================== */
+
+.sv-create-post button:focus-visible,
+.sv-create-post input:focus-visible,
+.sv-create-post select:focus-visible,
+.sv-create-post textarea:focus-visible,
+.sv-create-post a:focus-visible {
+  outline: 2px solid #7c9eb6;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sv-create-post__publish,
+  .sv-create-post__cancel,
+  .sv-create-post__sidebar-link {
+    transition: none;
+  }
+}

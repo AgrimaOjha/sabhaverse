@@ -1,460 +1,812 @@
-import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { debateService } from '../../services/api';
+import './debate-detail.css';
 
-const DebateDetail = () => {
-  const { id } = useParams();
-  const debateId = parseInt(id) || 1;
+// ==================================================
+// DEBATE GUIDELINES
+// ==================================================
 
+const GUIDELINES = [
+  'Focus on ideas, not individuals.',
+  'Provide evidence for your claims.',
+  'Respect different viewpoints.',
+  'Avoid logical fallacies.',
+  'Acknowledge valid arguments from others.'
+];
 
-  const defaultDebates = [
-    {
-      id: 1,
-      title: 'Is Yoga primarily spiritual or physical in nature?',
-      description: 'Exploring the origins and purpose of yoga practices in modern context',
-      category: 'Philosophy',
-      createdAt: '2023-06-10',
-      createdBy: { id: 1, name: 'Patanjali', avatar: 'https://placehold.co/100', reputation: 1850 },
-      comments: [
-        {
-          id: 1,
-          content: "Yoga is fundamentally a spiritual practice. The physical postures (asanas) are just one of the eight limbs of yoga as described in Patanjali's Yoga Sutras.",
-          author: 'Swami Vivekananda',
-          createdAt: '2023-06-11',
-          role: 'proponent',
-          upvotes: 15
-        },
-        {
-          id: 2,
-          content: 'While yoga has spiritual roots, it has evolved significantly in modern times. Today, many practitioners approach yoga primarily as a physical practice for health and wellness.',
-          author: 'Modern Yogi',
-          createdAt: '2023-06-12',
-          role: 'opponent',
-          upvotes: 12
-        },
-        {
-          id: 3,
-          content: "I believe both perspectives have merit. Yoga's origins are undeniably spiritual, but its practice has evolved to accommodate different needs and cultural contexts.",
-          author: 'Balanced View',
-          createdAt: '2023-06-13',
-          role: 'neutral',
-          upvotes: 8
-        }
-      ]
-    },
-    {
-      id: 2,
-      title: 'Should Sanskrit be made a mandatory language in Indian education?',
-      description: 'Discussing the relevance and importance of Sanskrit in modern education',
-      category: 'Education',
-      createdAt: '2023-06-08',
-      createdBy: { id: 2, name: 'Panini', avatar: 'https://placehold.co/100', reputation: 1320 },
-      comments: []
-    },
-    {
-      id: 3,
-      title: 'Are Vedic mathematics techniques more efficient than conventional methods?',
-      description: 'Comparing traditional Vedic mathematical approaches with modern techniques',
-      category: 'Mathematics',
-      createdAt: '2023-06-05',
-      createdBy: { id: 3, name: 'Bharati Krishna Tirtha', avatar: 'https://placehold.co/100', reputation: 980 },
-      comments: []
-    }
-  ];
+// ==================================================
+// HELPER FUNCTIONS
+// ==================================================
 
-  const normalizeDebate = (d) => {
-    const base = {
-      id: debateId,
-      title: 'Debate',
-      description: '',
-      category: 'General',
-      createdAt: new Date().toISOString(),
-      createdBy: { id: 0, name: 'Unknown', avatar: 'https://placehold.co/100', reputation: 0 },
-      comments: []
-    };
-    const merged = { ...base, ...(d || {}) };
-    merged.createdBy = { ...base.createdBy, ...(d?.createdBy || {}) };
-    merged.comments = Array.isArray(d?.comments) ? d.comments : [];
-    return merged;
-  };
+const formatDate = (date) => {
+  if (!date) return 'Recently';
 
-  const findDebateById = (lookupId) => {
-    try {
-      const userDebates = JSON.parse(localStorage.getItem('userDebates') || '[]');
-      const fromUser = userDebates.find((deb) => String(deb.id) === String(lookupId));
-      if (fromUser) return normalizeDebate(fromUser);
-      const fromDefault = defaultDebates.find((deb) => String(deb.id) === String(lookupId));
-      return normalizeDebate(fromDefault || defaultDebates[0]);
-    } catch (e) {
-      console.warn('Failed to load debate by id; using default.', e);
-      return normalizeDebate(defaultDebates[0]);
-    }
-  };
+  const parsedDate = new Date(date);
 
-  const initialDebate = findDebateById(debateId);
-  const [debate] = useState(initialDebate);
-  const [commentText, setCommentText] = useState('');
-  const [selectedRole, setSelectedRole] = useState('neutral');
-  const [comments, setComments] = useState(Array.isArray(initialDebate.comments) ? initialDebate.comments : []);
-  const [upvotedReplyIds, setUpvotedReplyIds] = useState(() => {
-    try {
-      const arr = JSON.parse(localStorage.getItem(`upvotedDebateReplies_${debate.id}`) || '[]');
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch {
-      return new Set();
-    }
+  if (Number.isNaN(parsedDate.getTime())) {
+    return 'Recently';
+  }
+
+  return parsedDate.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
   });
-  const [replyOpenIds, setReplyOpenIds] = useState(new Set());
-  const [replyTexts, setReplyTexts] = useState({});
+};
 
-  // Build dynamic related debates by category (default + user-created)
-  const allDebates = (() => {
-    try {
-      const userDebates = JSON.parse(localStorage.getItem('userDebates') || '[]');
-      return [...defaultDebates, ...userDebates];
-    } catch {
-      return defaultDebates;
-    }
-  })();
-  const relatedDebates = allDebates
-    .filter((d) => d && d.category === debate.category && String(d.id) !== String(debate.id))
-    .slice(0, 5);
+const getRoleName = (role) => {
+  const normalizedRole = String(role || 'NEUTRAL').toUpperCase();
 
-  const handleUpvoteReply = (replyId) => {
-    const key = String(replyId);
-    const wasUpvoted = upvotedReplyIds.has(key);
-    setComments((prev) => prev.map((c) => (
-      c.id === replyId ? { ...c, upvotes: (c.upvotes || 0) + (wasUpvoted ? -1 : 1) } : c
-    )));
-    setUpvotedReplyIds((prevSet) => {
-      const next = new Set(prevSet);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      localStorage.setItem(`upvotedDebateReplies_${debate.id}`, JSON.stringify(Array.from(next)));
-      return next;
-    });
+  if (normalizedRole === 'PROPONENT') return 'Proponent';
+  if (normalizedRole === 'OPPONENT') return 'Opponent';
 
-    try {
-      const list = JSON.parse(localStorage.getItem('likedComments') || '[]');
-      const target = comments.find((c) => c.id === replyId);
-      const exists = (item) => item.type === 'debate' && item.parentId === debate.id && item.commentId === replyId;
-      if (!wasUpvoted) {
-        const newItem = {
-          type: 'debate',
-          parentId: debate.id,
-          parentTitle: debate.title,
-          commentId: replyId,
-          author: target?.author || 'Unknown',
-          content: target?.content || '',
-          createdAt: target?.createdAt || new Date().toISOString(),
-        };
-        const next = [newItem, ...list.filter((i) => !exists(i))];
-        localStorage.setItem('likedComments', JSON.stringify(next));
-      } else {
-        const next = list.filter((i) => !exists(i));
-        localStorage.setItem('likedComments', JSON.stringify(next));
-      }
-    } catch (e) {
-      console.warn('Failed to persist liked debate comment globally', e);
-    }
-  };
+  return 'Neutral';
+};
 
-  const toggleReplyForComment = (commentId) => {
-    setReplyOpenIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(commentId)) next.delete(commentId);
-      else next.add(commentId);
-      return next;
-    });
-  };
+const ROLE_OPTIONS = [
+  {
+    value: 'PROPONENT',
+    label: 'Proponent',
+    description: 'I support this proposition.',
+    icon: 'bi-check-circle'
+  },
+  {
+    value: 'OPPONENT',
+    label: 'Opponent',
+    description: 'I challenge this proposition.',
+    icon: 'bi-x-circle'
+  },
+  {
+    value: 'NEUTRAL',
+    label: 'Neutral',
+    description: 'I offer a balanced perspective.',
+    icon: 'bi-scale'
+  }
+];
 
-  const handleReplyTextChange = (commentId, text) => {
-    setReplyTexts((prev) => ({ ...prev, [commentId]: text }));
-  };
+// ==================================================
+// LOADING STATE
+// ==================================================
 
-  const handleSubmitReply = async (commentId) => {
-    const text = (replyTexts[commentId] || '').trim();
-    if (!text) return;
-    const newReply = {
-      id: Date.now(),
-      content: text,
-      author: 'You',
-      createdAt: new Date().toISOString(),
-      role: 'neutral',
-      upvotes: 0,
-    };
-    setComments((prev) => prev.map((c) =>
-      c.id === commentId
-        ? { ...c, replies: Array.isArray(c.replies) ? [...c.replies, newReply] : [newReply] }
-        : c
-    ));
-    setReplyTexts((prev) => ({ ...prev, [commentId]: '' }));
-    setReplyOpenIds((prev) => {
-      const next = new Set(prev);
-      next.delete(commentId);
-      return next;
-    });
-    try {
-      await debateService.addReply(debate.id, commentId, newReply);
-    } catch (err) {
-      console.error('Failed to add reply via API; kept locally.', err);
-    }
-  };
+const DebateLoading = () => (
+  <div className="sv-debate-loading">
+    <div className="spinner-border" role="status">
+      <span className="visually-hidden">Loading...</span>
+    </div>
+    <p>Preparing the debate...</p>
+  </div>
+);
 
-  const handleCommentSubmit = (e) => {
-    e.preventDefault();
-    if (!commentText.trim()) return;
-    
-    const newComment = {
-      id: Date.now(),
-      content: commentText,
-      author: 'You',
-      createdAt: new Date().toISOString(),
-      role: selectedRole,
-      upvotes: 0
-    };
-    
-    setComments(prevComments => [...prevComments, newComment]);
-    
-    // Save to localStorage
-    try {
-      const userDebates = JSON.parse(localStorage.getItem('userDebates') || '[]');
-      const debateIndex = userDebates.findIndex(d => String(d.id) === String(debate.id));
-      
-      if (debateIndex >= 0) {
-        userDebates[debateIndex].comments = [...(userDebates[debateIndex].comments || []), newComment];
-      } else {
-        const updatedDebate = {...debate, comments: [...comments, newComment]};
-        userDebates.push(updatedDebate);
-      }
-      
-      localStorage.setItem('userDebates', JSON.stringify(userDebates));
-    } catch (err) {
-      console.error('Failed to save comment to localStorage', err);
-    }
-    
-    setCommentText('');
-  };
+// ==================================================
+// ERROR STATE
+// ==================================================
+
+const DebateError = ({ message }) => (
+  <div className="sv-debate-error">
+    <div className="sv-debate-error__icon">
+      <i className="bi bi-exclamation-circle" />
+    </div>
+
+    <h2>We couldn't open this debate</h2>
+
+    <p>{message || 'Debate not found.'}</p>
+
+    <Link to="/debates" className="sv-debate-button">
+      <i className="bi bi-arrow-left" />
+      Back to debates
+    </Link>
+  </div>
+);
+
+// ==================================================
+// PARTICIPATION STATISTIC
+// ==================================================
+
+const RoleStatistic = ({ role, count }) => (
+  <div className={`sv-role-stat sv-role-stat--${role.toLowerCase()}`}>
+    <div className="sv-role-stat__top">
+      <span className="sv-role-stat__dot" />
+      <span>{role}</span>
+    </div>
+
+    <strong>{count}</strong>
+
+    <small>
+      {count === 1 ? 'contribution' : 'contributions'}
+    </small>
+  </div>
+);
+
+// ==================================================
+// ARGUMENT CARD
+// ==================================================
+
+const ArgumentCard = ({ reply }) => {
+  const roleName = getRoleName(reply.role);
+  const roleClass = roleName.toLowerCase();
+
+  const authorName =
+    reply.author?.name || 'Community member';
+
+  const avatarInitial = authorName.charAt(0).toUpperCase();
 
   return (
-    <div className="container py-5">
-      <div className="row">
-        <div className="col-lg-8">
-          {/* Debate Header */}
-          <div className="mb-4">
-            <div className="d-flex align-items-center mb-2">
-              <Link to={`/category/${debate.category.toLowerCase()}`} className="badge me-2" style={{ backgroundColor: 'var(--saffron)' }}>
-                {debate.category}
-              </Link>
-              <span className="text-muted">{new Date(debate.createdAt).toLocaleDateString()}</span>
-            </div>
-            <h1 className="mb-3" style={{ color: 'var(--peacock-blue)' }}>{debate.title}</h1>
-            <div className="d-flex align-items-center mb-3">
-              <img 
-                src={debate.createdBy.avatar} 
-                alt={debate.createdBy.name} 
-                className="rounded-circle me-2" 
-                width="40" 
-                height="40" 
-              />
-              <div>
-                <Link to={`/profile/${debate.createdBy.id}`} className="text-decoration-none fw-bold" style={{ color: 'var(--peacock-blue)' }}>
-                  {debate.createdBy.name}
-                </Link>
-                <div className="small text-muted">Reputation: {debate.createdBy.reputation}</div>
-              </div>
-            </div>
-            <div className="indian-border mb-4">
-              <p className="mb-0">{debate.description}</p>
-            </div>
+    <article className={`sv-argument-card sv-argument-card--${roleClass}`}>
+
+      <div className="sv-argument-card__header">
+
+        <div className="sv-argument-card__author">
+
+          <div className="sv-argument-avatar">
+            {avatarInitial}
           </div>
 
-  
-          <div className="row mb-4">
-            <div className="col-md-4 mb-3 mb-md-0">
-              <div className="card text-center h-100" style={{ borderColor: 'var(--india-green)' }}>
-                <div className="card-body">
-                  <h5 className="card-title" style={{ color: 'var(--india-green)' }}>Proponents</h5>
-                  <p className="card-text display-6">
-                    {comments.filter(c => c.role === 'proponent').length}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="col-md-4 mb-3 mb-md-0">
-              <div className="card text-center h-100" style={{ borderColor: 'var(--clay-red)' }}>
-                <div className="card-body">
-                  <h5 className="card-title" style={{ color: 'var(--clay-red)' }}>Opponents</h5>
-                  <p className="card-text display-6">
-                    {comments.filter(c => c.role === 'opponent').length}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="col-md-4">
-              <div className="card text-center h-100" style={{ borderColor: 'var(--chakra-blue)' }}>
-                <div className="card-body">
-                  <h5 className="card-title" style={{ color: 'var(--chakra-blue)' }}>Neutral</h5>
-                  <p className="card-text display-6">
-                    {comments.filter(c => c.role === 'neutral').length}
-                  </p>
-                </div>
-              </div>
-            </div>
+          <div>
+            <strong>{authorName}</strong>
+
+            <span className={`sv-role-badge sv-role-badge--${roleClass}`}>
+              {roleName}
+            </span>
           </div>
 
-      
-          <div className="mb-4">
-            <h3 className="mb-4">Debate Responses</h3>
-            <form onSubmit={handleCommentSubmit} className="mb-4 indian-border">
-              <div className="mb-3">
-                <label className="form-label">Your stance in this debate:</label>
-                <div className="d-flex gap-2">
-                  <div className="form-check">
-                    <input 
-                      className="form-check-input" 
-                      type="radio" 
-                      name="debateRole" 
-                      id="roleProponent" 
-                      value="proponent"
-                      checked={selectedRole === 'proponent'}
-                      onChange={() => setSelectedRole('proponent')}
-                    />
-                    <label className="form-check-label" htmlFor="roleProponent" style={{ color: 'var(--india-green)' }}>
-                      Proponent
-                    </label>
-                  </div>
-                  <div className="form-check">
-                    <input 
-                      className="form-check-input" 
-                      type="radio" 
-                      name="debateRole" 
-                      id="roleOpponent" 
-                      value="opponent"
-                      checked={selectedRole === 'opponent'}
-                      onChange={() => setSelectedRole('opponent')}
-                    />
-                    <label className="form-check-label" htmlFor="roleOpponent" style={{ color: 'var(--clay-red)' }}>
-                      Opponent
-                    </label>
-                  </div>
-                  <div className="form-check">
-                    <input 
-                      className="form-check-input" 
-                      type="radio" 
-                      name="debateRole" 
-                      id="roleNeutral" 
-                      value="neutral"
-                      checked={selectedRole === 'neutral'}
-                      onChange={() => setSelectedRole('neutral')}
-                    />
-                    <label className="form-check-label" htmlFor="roleNeutral" style={{ color: 'var(--chakra-blue)' }}>
-                      Neutral
-                    </label>
-                  </div>
-                </div>
-              </div>
-              <div className="mb-3">
-                <textarea 
-                  className="form-control" 
-                  rows="4" 
-                  placeholder="Share your perspective..." 
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  required
-                ></textarea>
-              </div>
-              <button type="submit" className="btn btn-primary">Submit Response</button>
-            </form>
-            
-    
-            {comments.map(comment => (
-              <div 
-                key={comment.id} 
-                className={`${
-                  comment.role === 'proponent' 
-                    ? 'proponent-comment' 
-                    : comment.role === 'opponent' 
-                      ? 'opponent-comment' 
-                      : 'neutral-comment'
-                } mb-3`}
-              >
-                <div className="d-flex justify-content-between mb-2">
-                  <div className="fw-bold">
-                    {comment.author}
-                    <span className="badge ms-2" style={{ 
-                      backgroundColor: 
-                        comment.role === 'proponent' 
-                          ? 'var(--india-green)' 
-                          : comment.role === 'opponent' 
-                            ? 'var(--clay-red)' 
-                            : 'var(--chakra-blue)'
-                    }}>
-                      {comment.role.charAt(0).toUpperCase() + comment.role.slice(1)}
-                    </span>
-                  </div>
-                  <small className="text-muted">{new Date(comment.createdAt).toLocaleDateString()}</small>
-                </div>
-                <p className="mb-2">{comment.content}</p>
-                <div className="d-flex align-items-center">
-                  <button className={`btn btn-sm btn-link text-decoration-none ${upvotedReplyIds.has(String(comment.id)) ? 'text-primary' : ''}`} onClick={() => handleUpvoteReply(comment.id)}>
-                    <i className="bi bi-hand-thumbs-up me-1"></i> {comment.upvotes}
-                  </button>
-                  <button className="btn btn-sm btn-link text-decoration-none ms-2" onClick={() => toggleReplyForComment(comment.id)}>Reply</button>
-                </div>
-                {replyOpenIds.has(comment.id) && (
-                  <div className="mt-2">
-                    <textarea
-                      className="form-control form-control-sm"
-                      rows="2"
-                      placeholder="Write a reply..."
-                      value={replyTexts[comment.id] || ''}
-                      onChange={(e) => handleReplyTextChange(comment.id, e.target.value)}
-                    ></textarea>
-                    <div className="mt-2">
-                      <button className="btn btn-primary btn-sm me-2" onClick={() => handleSubmitReply(comment.id)}>Post Reply</button>
-                      <button className="btn btn-secondary btn-sm" onClick={() => toggleReplyForComment(comment.id)}>Cancel</button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
         </div>
-        
 
-        <div className="col-lg-4">
-          <div className="indian-border mb-4">
-            <h4 className="lotus-header">Debate Guidelines</h4>
-            <ul className="list-group list-group-flush">
-              <li className="list-group-item">Focus on ideas, not individuals</li>
-              <li className="list-group-item">Provide evidence for your claims</li>
-              <li className="list-group-item">Be respectful of different viewpoints</li>
-              <li className="list-group-item">Avoid logical fallacies</li>
-              <li className="list-group-item">Acknowledge valid points from others</li>
-            </ul>
-          </div>
-          
-          <div className="indian-border">
-            <h4 className="lotus-header">Related Debates</h4>
-            <div className="list-group list-group-flush">
-              {relatedDebates.length > 0 ? (
-                relatedDebates.map((d) => (
-                  <Link key={d.id} to={`/debate/${d.id}`} className="list-group-item list-group-item-action">
-                    <div className="fw-bold">{d.title}</div>
-                    <small className="text-muted">{(Array.isArray(d.comments) ? d.comments.length : 0)} responses</small>
-                  </Link>
-                ))
-              ) : (
-                <div className="list-group-item text-muted">No related debates available</div>
-              )}
-            </div>
-          </div>
+        <time dateTime={reply.createdAt}>
+          {formatDate(reply.createdAt)}
+        </time>
+
+      </div>
+
+      <div className="sv-argument-card__content">
+        {reply.content}
+      </div>
+
+    </article>
+  );
+};
+
+// ==================================================
+// MAIN DEBATE DETAIL
+// ==================================================
+
+const DebateDetail = () => {
+
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [debate, setDebate] = useState(null);
+  const [relatedDebates, setRelatedDebates] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+
+  const [content, setContent] = useState('');
+  const [role, setRole] = useState('NEUTRAL');
+
+  const [submitting, setSubmitting] = useState(false);
+
+  // ==================================================
+  // FETCH DEBATE FROM DATABASE
+  // ==================================================
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchDebate = async () => {
+      setLoading(true);
+      setError('');
+
+      try {
+        const results = await Promise.allSettled([
+          debateService.getDebateById(id),
+          debateService.getAllDebates(1, 20)
+        ]);
+
+        if (!active) return;
+
+        const debateResult = results[0];
+
+        if (debateResult.status === 'rejected') {
+          setError(
+            debateResult.reason.response?.data?.message ||
+            'Unable to load this debate.'
+          );
+
+          setDebate(null);
+          setLoading(false);
+          return;
+        }
+
+        const fetchedDebate = debateResult.value.data;
+
+        if (!fetchedDebate?.id) {
+          setError('The requested debate could not be found.');
+          setDebate(null);
+          setLoading(false);
+          return;
+        }
+
+        setDebate({
+          ...fetchedDebate,
+          replies: Array.isArray(fetchedDebate.replies)
+            ? fetchedDebate.replies
+            : []
+        });
+
+        const debateList =
+          results[1].status === 'fulfilled'
+            ? results[1].value.data?.debates || []
+            : [];
+
+        setRelatedDebates(
+          debateList
+            .filter((item) =>
+              item.category === fetchedDebate.category &&
+              item.id !== fetchedDebate.id
+            )
+            .slice(0, 5)
+        );
+
+      } catch (err) {
+        if (!active) return;
+
+        console.error('Fetch debate error:', err);
+
+        setError(
+          err.response?.data?.message ||
+          'Unable to load this debate.'
+        );
+
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchDebate();
+
+    return () => {
+      active = false;
+    };
+
+  }, [id]);
+
+  // ==================================================
+  // SUBMIT A DEBATE ARGUMENT
+  // ==================================================
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    setSubmitError('');
+
+    if (!content.trim()) {
+      setSubmitError(
+        'Please write your argument before submitting.'
+      );
+      return;
+    }
+
+    if (!localStorage.getItem('token')) {
+      navigate('/login');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const response = await debateService.addReply(id, {
+        content: content.trim(),
+        role
+      });
+
+      const newReply = response.data;
+
+      if (!newReply?.id) {
+        throw new Error(
+          'The server did not confirm your response.'
+        );
+      }
+
+      setDebate((previous) => ({
+        ...previous,
+        replies: [
+          ...(previous.replies || []),
+          newReply
+        ]
+      }));
+
+      setContent('');
+      setRole('NEUTRAL');
+
+    } catch (err) {
+      console.error('Debate response failed:', err);
+
+      setSubmitError(
+        err.response?.data?.message ||
+        err.message ||
+        'Unable to submit your response. Please try again.'
+      );
+
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // ==================================================
+  // DERIVED DATA
+  // ==================================================
+
+  const replies = debate?.replies || [];
+
+  const countByRole = (selectedRole) => (
+    replies.filter(
+      (reply) => reply.role === selectedRole
+    ).length
+  );
+
+  const category = debate?.category || 'General';
+
+  // ==================================================
+  // LOADING / ERROR
+  // ==================================================
+
+  if (loading) {
+    return <DebateLoading />;
+  }
+
+  if (error || !debate) {
+    return (
+      <div className="sv-debate-detail">
+        <div className="sv-debate-container">
+          <DebateError message={error} />
         </div>
       </div>
+    );
+  }
+
+  // ==================================================
+  // MAIN UI
+  // ==================================================
+
+  return (
+    <div className="sv-debate-detail">
+
+      <div className="sv-debate-container">
+
+        {/* BREADCRUMB */}
+
+        <div className="sv-debate-breadcrumb">
+          <Link to="/debates">
+            <i className="bi bi-arrow-left" />
+            All debates
+          </Link>
+
+          <span>/</span>
+
+          <span>{category}</span>
+        </div>
+
+        <div className="sv-debate-layout">
+
+          {/* ==========================================
+              MAIN CONTENT
+          ========================================== */}
+
+          <main className="sv-debate-main">
+
+            {/* DEBATE INTRODUCTION */}
+
+            <header className="sv-debate-header">
+
+              <div className="sv-debate-header__meta">
+
+                <Link
+                  to={`/category/${category.toLowerCase()}`}
+                  className="sv-debate-category"
+                >
+                  {category}
+                </Link>
+
+                <time dateTime={debate.createdAt}>
+                  {formatDate(debate.createdAt)}
+                </time>
+
+              </div>
+
+              <span className="sv-debate-eyebrow">
+                <i className="bi bi-chat-square-quote" />
+                The floor is open
+              </span>
+
+              <h1>{debate.title}</h1>
+
+              <div className="sv-debate-author">
+
+                <div className="sv-debate-author__avatar">
+                  {(debate.author?.name || '?')
+                    .charAt(0)
+                    .toUpperCase()}
+                </div>
+
+                <div className="sv-debate-author__details">
+
+                  <strong>
+                    {debate.author?.name || 'Community member'}
+                  </strong>
+
+                  <span>
+                    Debate creator
+
+                    {typeof debate.author?.reputation === 'number' &&
+                      ` · Reputation: ${debate.author.reputation}`}
+                  </span>
+
+                </div>
+
+                <span className="sv-debate-author__label">
+                  <i className="bi bi-patch-check" />
+                  Community debate
+                </span>
+
+              </div>
+
+            </header>
+
+            {/* DEBATE DESCRIPTION */}
+
+            <section className="sv-debate-description">
+
+              <span className="sv-debate-description__label">
+                The question before us
+              </span>
+
+              <p>{debate.description}</p>
+
+            </section>
+
+            {/* PARTICIPATION OVERVIEW */}
+
+            <section className="sv-debate-stats">
+
+              <div className="sv-debate-section-heading">
+                <div>
+                  <span className="sv-debate-section-eyebrow">
+                    Participation
+                  </span>
+
+                  <h2>Perspectives so far</h2>
+                </div>
+
+                <span className="sv-debate-total">
+                  {replies.length}{' '}
+                  {replies.length === 1 ? 'response' : 'responses'}
+                </span>
+              </div>
+
+
+              <div className="sv-role-stats-grid">
+
+                <RoleStatistic
+                  role="Proponent"
+                  count={countByRole('PROPONENT')}
+                />
+
+                <RoleStatistic
+                  role="Opponent"
+                  count={countByRole('OPPONENT')}
+                />
+
+                <RoleStatistic
+                  role="Neutral"
+                  count={countByRole('NEUTRAL')}
+                />
+
+              </div>
+
+            </section>
+
+            {/* ARGUMENT COMPOSER */}
+
+            <section className="sv-argument-composer">
+
+              <div className="sv-debate-section-heading">
+                <div>
+                  <span className="sv-debate-section-eyebrow">
+                    Add your perspective
+                  </span>
+
+                  <h2>Join the discussion</h2>
+
+                  <p>
+                    Choose a position and explain the reasoning behind it.
+                  </p>
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleSubmit}
+                className="sv-argument-form"
+              >
+
+                {submitError && (
+                  <div className="sv-argument-error" role="alert">
+                    <i className="bi bi-exclamation-circle" />
+                    {submitError}
+                  </div>
+                )}
+
+                <fieldset className="sv-role-selector">
+
+                  <legend>Choose your stance</legend>
+
+                  <div className="sv-role-selector__options">
+
+                    {ROLE_OPTIONS.map((option) => (
+                      <label
+                        key={option.value}
+                        className={`sv-role-option sv-role-option--${option.value.toLowerCase()} ${
+                          role === option.value ? 'selected' : ''
+                        }`}
+                      >
+
+                        <input
+                          type="radio"
+                          name="role"
+                          value={option.value}
+                          checked={role === option.value}
+                          onChange={(event) => setRole(event.target.value)}
+                        />
+
+                        <span className="sv-role-option__icon">
+                          <i className={`bi ${option.icon}`} />
+                        </span>
+
+                        <span className="sv-role-option__text">
+                          <strong>{option.label}</strong>
+                          <small>{option.description}</small>
+                        </span>
+
+                        <span className="sv-role-option__check">
+                          <i className="bi bi-check-circle-fill" />
+                        </span>
+
+                      </label>
+                    ))}
+
+                  </div>
+
+                </fieldset>
+
+                <div className="sv-argument-input">
+
+                  <label htmlFor="sv-argument-content">
+                    Your argument
+                  </label>
+
+                  <textarea
+                    id="sv-argument-content"
+                    rows="6"
+                    value={content}
+                    onChange={(event) => setContent(event.target.value)}
+                    placeholder="Explain your perspective. Support your position with reasoning, examples or evidence..."
+                    required
+                  />
+
+                  <div className="sv-argument-input__footer">
+                    <span>
+                      <i className="bi bi-lightbulb" />
+                      Keep your argument thoughtful and constructive.
+                    </span>
+
+                    <span>{content.length} characters</span>
+                  </div>
+
+                </div>
+
+                <div className="sv-argument-form__actions">
+
+                  <span>
+                    <i className="bi bi-shield-check" />
+                    Respectful discussion matters.
+                  </span>
+
+                  <button
+                    type="submit"
+                    className="sv-debate-button"
+                    disabled={submitting || !content.trim()}
+                  >
+                    {submitting ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm" />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        Submit argument
+                        <i className="bi bi-arrow-up-right" />
+                      </>
+                    )}
+                  </button>
+
+                </div>
+
+              </form>
+
+            </section>
+
+            {/* COMMUNITY ARGUMENTS */}
+
+            <section className="sv-community-arguments">
+
+              <div className="sv-debate-section-heading">
+                <div>
+                  <span className="sv-debate-section-eyebrow">
+                    From the community
+                  </span>
+
+                  <h2>Community arguments</h2>
+
+                  <p>
+                    Explore the perspectives shared by participants.
+                  </p>
+                </div>
+
+                <span className="sv-debate-total">
+                  {replies.length}{' '}
+                  {replies.length === 1 ? 'response' : 'responses'}
+                </span>
+              </div>
+
+              {replies.length === 0 ? (
+
+                <div className="sv-no-arguments">
+
+                  <div className="sv-no-arguments__icon">
+                    <i className="bi bi-chat-square-text" />
+                  </div>
+
+                  <h3>The conversation is waiting for you.</h3>
+
+                  <p>
+                    Be the first to share a perspective.
+                    Meaningful debates begin with thoughtful arguments.
+                  </p>
+
+                </div>
+
+              ) : (
+
+                <div className="sv-arguments-list">
+
+                  {replies.map((reply) => (
+                    <ArgumentCard
+                      key={reply.id}
+                      reply={reply}
+                    />
+                  ))}
+
+                </div>
+
+              )}
+
+            </section>
+
+          </main>
+
+          {/* ==========================================
+              SIDEBAR
+          ========================================== */}
+
+          <aside className="sv-debate-sidebar">
+
+            {/* GUIDELINES */}
+
+            <section className="sv-sidebar-card">
+
+              <div className="sv-sidebar-card__heading">
+                <span className="sv-sidebar-card__icon">
+                  <i className="bi bi-journal-check" />
+                </span>
+
+                <div>
+                  <span>For every participant</span>
+                  <h3>Debate guidelines</h3>
+                </div>
+              </div>
+
+              <ul className="sv-guidelines-list">
+
+                {GUIDELINES.map((guideline, index) => (
+                  <li key={guideline}>
+                    <span>{String(index + 1).padStart(2, '0')}</span>
+                    {guideline}
+                  </li>
+                ))}
+
+              </ul>
+
+            </section>
+
+            {/* RELATED DEBATES */}
+
+            <section className="sv-sidebar-card">
+
+              <div className="sv-sidebar-card__heading">
+                <span className="sv-sidebar-card__icon">
+                  <i className="bi bi-collection" />
+                </span>
+
+                <div>
+                  <span>Continue exploring</span>
+                  <h3>Related debates</h3>
+                </div>
+              </div>
+
+              {relatedDebates.length === 0 ? (
+
+                <div className="sv-related-empty">
+                  <p>No related debates available yet.</p>
+
+                  <Link to="/debates" className="sv-sidebar-link">
+                    Explore all debates
+                    <i className="bi bi-arrow-right" />
+                  </Link>
+                </div>
+
+              ) : (
+
+                <div className="sv-related-list">
+
+                  {relatedDebates.map((item) => (
+                    <Link
+                      key={item.id}
+                      to={`/debate/${item.id}`}
+                      className="sv-related-item"
+                    >
+
+                      <span className="sv-related-item__category">
+                        {item.category || 'Debate'}
+                      </span>
+
+                      <strong>{item.title}</strong>
+
+                      <span className="sv-related-item__footer">
+                        {item._count?.replies ?? 0}{' '}
+                        {item._count?.replies === 1 ? 'reply' : 'replies'}
+
+                        <i className="bi bi-arrow-up-right" />
+                      </span>
+
+                    </Link>
+                  ))}
+
+                </div>
+
+              )}
+
+            </section>
+
+            {/* BACK TO DEBATES */}
+
+            <Link
+              to="/debates"
+              className="sv-sidebar-back"
+            >
+              <i className="bi bi-arrow-left" />
+              Browse all debates
+            </Link>
+
+          </aside>
+
+        </div>
+
+      </div>
+
     </div>
   );
 };
