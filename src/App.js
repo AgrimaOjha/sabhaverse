@@ -74,7 +74,7 @@ function App() {
 
   return (
     <Router>
-      <Layout user={user}>
+      <Layout user={user} setUser={setUser}>
         <Routes>
           <Route path="/" element={<HomePage user={user} />} />
           <Route path="/login" element={<Login setUser={setUser} />} />
