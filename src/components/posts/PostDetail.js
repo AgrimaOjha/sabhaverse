@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-
+import DiscussionIntelligence from '../ai/DiscussionIntelligence';
 import {
   postService,
   commentService,
@@ -471,6 +471,10 @@ const PostDetail = () => {
   const [postEditError, setPostEditError] = useState('');
   const [postEditSuccess, setPostEditSuccess] = useState('');
 
+  // Post deletion
+  const [postDeleting, setPostDeleting] = useState(false);
+  const [postDeleteError, setPostDeleteError] = useState('');
+
   // Post voting
   const [voteLoading, setVoteLoading] = useState(false);
   const [voteError, setVoteError] = useState('');
@@ -533,6 +537,7 @@ const PostDetail = () => {
       setIsEditingPost(false);
       setPostEditError('');
       setPostEditSuccess('');
+      setPostDeleteError('');
 
       const [postResult, relatedResult] = await Promise.allSettled([
         postService.getPostById(id),
@@ -741,6 +746,34 @@ const PostDetail = () => {
       setPostSaving(false);
     }
   };
+
+const handleDeletePost = async () => {
+  if (!isPostOwner || !post || postDeleting) return;
+
+  const confirmed = window.confirm(
+    `Delete "${post.title}"?\n\nThis will permanently delete the post, its comments, votes and bookmarks. This action cannot be undone.`
+  );
+
+  if (!confirmed) return;
+
+  if (!localStorage.getItem('token')) {
+    navigate('/login');
+    return;
+  }
+
+  setPostDeleting(true);
+  setPostDeleteError('');
+
+  try {
+    await postService.deletePost(post.id);
+
+    navigate('/posts', { replace: true });
+  } catch (err) {
+    setPostDeleteError(getErrorMessage(err));
+  } finally {
+    setPostDeleting(false);
+  }
+};
 
   // ==================================================
   // TOGGLE POST VOTE
@@ -1300,25 +1333,43 @@ const PostDetail = () => {
 
               </div>
 
-              {/* AUTHOR-ONLY EDIT BUTTON */}
+              {/* AUTHOR-ONLY POST ACTIONS */}
 
               {isPostOwner && !isEditingPost && (
                 <div className="sv-post-owner-actions">
-
                   <span>
                     <i className="bi bi-person-check" />
                     Your post
                   </span>
 
-                  <button
-                    type="button"
-                    className="sv-post-edit-trigger"
-                    onClick={handleStartPostEdit}
-                  >
-                    <i className="bi bi-pencil-square" />
-                    Edit post
-                  </button>
+                  <div className="sv-post-owner-actions__buttons">
+                    <button
+                      type="button"
+                      className="sv-post-edit-trigger"
+                      onClick={handleStartPostEdit}
+                      disabled={postDeleting || postSaving}
+                    >
+                      <i className="bi bi-pencil-square" />
+                      Edit post
+                    </button>
 
+                    <button
+                      type="button"
+                      className="sv-post-delete-trigger"
+                      onClick={handleDeletePost}
+                      disabled={postDeleting || postSaving}
+                    >
+                      <i className="bi bi-trash3" />
+                      {postDeleting ? 'Deleting...' : 'Delete post'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isPostOwner && postDeleteError && (
+                <div className="sv-post-alert" role="alert">
+                  <i className="bi bi-exclamation-circle" />
+                  {postDeleteError}
                 </div>
               )}
 
@@ -1576,6 +1627,12 @@ const PostDetail = () => {
                 {shareMessage}
               </p>
             )}
+            {/* SABHA AI — DISCUSSION INTELLIGENCE */}
+
+<DiscussionIntelligence
+  type="post"
+  discussionId={post.id}
+/>
 
             {/* ==========================================
                 COMMUNITY DISCUSSION

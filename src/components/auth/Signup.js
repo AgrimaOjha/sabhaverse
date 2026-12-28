@@ -1,24 +1,21 @@
-
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../../services/api';
+import './auth-pages.css';
 
 const Signup = ({ setUser }) => {
-  // Form state
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // UI state
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
-
-  // ---------------------------------------------
-  // HANDLE SIGNUP
-  // ---------------------------------------------
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,19 +24,16 @@ const Signup = ({ setUser }) => {
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
 
-    // Validate name
     if (!cleanName) {
       setError('Please enter your full name.');
       return;
     }
 
-    // Validate email
     if (!cleanEmail) {
       setError('Please enter your email address.');
       return;
     }
 
-    // Validate password
     if (password.length < 6) {
       setError('Password must be at least 6 characters long.');
       return;
@@ -53,21 +47,13 @@ const Signup = ({ setUser }) => {
     setLoading(true);
 
     try {
-      // Register user.
-      // authService.register also stores the returned token
-      // and user in localStorage.
-
       const response = await authService.register({
         name: cleanName,
         email: cleanEmail,
-        password
+        password,
       });
 
       const signupUser = response?.data?.user;
-
-      // -----------------------------------------
-      // VERIFY AUTHENTICATION
-      // -----------------------------------------
 
       try {
         const meResponse = await authService.getCurrentUser();
@@ -80,19 +66,13 @@ const Signup = ({ setUser }) => {
         if (typeof setUser === 'function' && currentUser) {
           setUser(currentUser);
         }
-
       } catch (profileError) {
-        // Registration may succeed even if the profile
-        // verification request fails.
-
         if (typeof setUser === 'function' && signupUser) {
           setUser(signupUser);
         }
       }
 
-      // Signup successful.
       navigate('/', { replace: true });
-
     } catch (err) {
       const message =
         err.response?.data?.message ||
@@ -100,68 +80,94 @@ const Signup = ({ setUser }) => {
         'Failed to create an account. Please try again.';
 
       setError(message);
-
     } finally {
       setLoading(false);
     }
   };
 
-  // ---------------------------------------------
-  // RENDER
-  // ---------------------------------------------
-
   return (
-    <div className="container py-5">
+    <main className="sv-auth-page sv-auth-page--signup">
+      <div className="sv-auth-shell">
 
-      <div className="row justify-content-center">
+        {/* EDITORIAL INTRODUCTION */}
 
-        <div className="col-md-6 col-lg-5">
+        <section className="sv-auth-intro">
+          <span className="sv-auth-eyebrow">
+            <span />
+            JOIN THE COMMUNITY
+          </span>
 
-          <div className="indian-border p-4 shadow-sm rounded">
+          <h1>
+            Every perspective
+            <em> adds to the story.</em>
+          </h1>
 
-            {/* HEADER */}
+          <p className="sv-auth-intro-description">
+            Be part of a growing community exploring Indian Knowledge
+            Systems, sharing ideas and keeping meaningful conversations
+            alive.
+          </p>
 
-            <div className="lotus-header mb-4 text-center">
+          <div className="sv-auth-knowledge-note">
+            <span className="sv-auth-knowledge-symbol">सभा</span>
 
-              <h2>Join SabhaVerse</h2>
-
-              <p className="mb-0">
-                Create your account to start exploring
-                Indian Knowledge Systems.
+            <div>
+              <strong>A place for thoughtful exchange</strong>
+              <p>
+                Discover. Discuss. Contribute.
               </p>
+            </div>
+          </div>
+        </section>
 
+        {/* SIGNUP CARD */}
+
+        <section className="sv-auth-card">
+          <header className="sv-auth-card-header">
+            <div className="sv-auth-card-icon">
+              <i className="bi bi-person-plus" aria-hidden="true" />
             </div>
 
-            {/* ERROR MESSAGE */}
+            <span className="sv-auth-card-eyebrow">
+              BECOME A MEMBER
+            </span>
 
-            {error && (
-              <div
-                className="alert alert-danger"
-                role="alert"
-              >
-                {error}
-              </div>
-            )}
+            <h2>Join SabhaVerse.</h2>
 
-            {/* SIGNUP FORM */}
+            <p>
+              Create your account and start exploring.
+            </p>
+          </header>
 
-            <form onSubmit={handleSubmit}>
+          {error && (
+            <div
+              className="sv-auth-alert"
+              role="alert"
+              aria-live="polite"
+            >
+              <i className="bi bi-info-circle" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
 
-              {/* FULL NAME */}
+          <form onSubmit={handleSubmit} className="sv-auth-form">
 
-              <div className="mb-3">
+            {/* FULL NAME */}
 
-                <label
-                  htmlFor="name"
-                  className="form-label"
-                >
-                  Full Name
-                </label>
+            <div className="sv-auth-field">
+              <label htmlFor="signup-name">
+                Full name
+              </label>
+
+              <div className="sv-auth-input-wrap">
+                <i
+                  className="bi bi-person sv-auth-field-icon"
+                  aria-hidden="true"
+                />
 
                 <input
                   type="text"
-                  className="form-control"
-                  id="name"
+                  id="signup-name"
                   placeholder="Enter your full name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -169,49 +175,51 @@ const Signup = ({ setUser }) => {
                   required
                   disabled={loading}
                 />
-
               </div>
+            </div>
 
-              {/* EMAIL */}
+            {/* EMAIL */}
 
-              <div className="mb-3">
+            <div className="sv-auth-field">
+              <label htmlFor="signup-email">
+                Email address
+              </label>
 
-                <label
-                  htmlFor="email"
-                  className="form-label"
-                >
-                  Email
-                </label>
+              <div className="sv-auth-input-wrap">
+                <i
+                  className="bi bi-envelope sv-auth-field-icon"
+                  aria-hidden="true"
+                />
 
                 <input
                   type="email"
-                  className="form-control"
-                  id="email"
-                  placeholder="Enter your email"
+                  id="signup-email"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
                   required
                   disabled={loading}
                 />
-
               </div>
+            </div>
 
-              {/* PASSWORD */}
+            {/* PASSWORD */}
 
-              <div className="mb-3">
+            <div className="sv-auth-field">
+              <label htmlFor="signup-password">
+                Password
+              </label>
 
-                <label
-                  htmlFor="password"
-                  className="form-label"
-                >
-                  Password
-                </label>
+              <div className="sv-auth-input-wrap">
+                <i
+                  className="bi bi-lock sv-auth-field-icon"
+                  aria-hidden="true"
+                />
 
                 <input
-                  type="password"
-                  className="form-control"
-                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  id="signup-password"
                   placeholder="Create a password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -221,93 +229,115 @@ const Signup = ({ setUser }) => {
                   disabled={loading}
                 />
 
-                <small className="form-text text-muted">
-                  Password must be at least 6 characters long.
-                </small>
-
+                <button
+                  type="button"
+                  className="sv-auth-password-toggle"
+                  onClick={() => setShowPassword((current) => !current)}
+                  aria-label={
+                    showPassword ? 'Hide password' : 'Show password'
+                  }
+                  disabled={loading}
+                >
+                  <i
+                    className={`bi ${
+                      showPassword ? 'bi-eye-slash' : 'bi-eye'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
 
-              {/* CONFIRM PASSWORD */}
+              <small className="sv-auth-help">
+                Use at least 6 characters.
+              </small>
+            </div>
 
-              <div className="mb-4">
+            {/* CONFIRM PASSWORD */}
 
-                <label
-                  htmlFor="confirmPassword"
-                  className="form-label"
-                >
-                  Confirm Password
-                </label>
+            <div className="sv-auth-field">
+              <label htmlFor="signup-confirm-password">
+                Confirm password
+              </label>
+
+              <div className="sv-auth-input-wrap">
+                <i
+                  className="bi bi-shield-lock sv-auth-field-icon"
+                  aria-hidden="true"
+                />
 
                 <input
-                  type="password"
-                  className="form-control"
-                  id="confirmPassword"
-                  placeholder="Confirm your password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  id="signup-confirm-password"
+                  placeholder="Enter your password again"
                   value={confirmPassword}
-                  onChange={(e) =>
-                    setConfirmPassword(e.target.value)
-                  }
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                   autoComplete="new-password"
                   required
                   disabled={loading}
                 />
 
+                <button
+                  type="button"
+                  className="sv-auth-password-toggle"
+                  onClick={() =>
+                    setShowConfirmPassword((current) => !current)
+                  }
+                  aria-label={
+                    showConfirmPassword
+                      ? 'Hide confirm password'
+                      : 'Show confirm password'
+                  }
+                  disabled={loading}
+                >
+                  <i
+                    className={`bi ${
+                      showConfirmPassword ? 'bi-eye-slash' : 'bi-eye'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
+            </div>
 
-              {/* SUBMIT BUTTON */}
+            {/* SUBMIT */}
 
-              <button
-                type="submit"
-                className="btn btn-primary w-100 mb-3"
-                disabled={loading}
-              >
+            <button
+              type="submit"
+              className="sv-auth-submit"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <span
+                    className="spinner-border spinner-border-sm"
+                    aria-hidden="true"
+                  />
+                  Creating account...
+                </>
+              ) : (
+                <>
+                  Create account
+                  <i className="bi bi-arrow-right" aria-hidden="true" />
+                </>
+              )}
+            </button>
 
-                {loading ? (
-                  <>
-                    <span
-                      className="spinner-border spinner-border-sm me-2"
-                      role="status"
-                      aria-hidden="true"
-                    ></span>
+          </form>
 
-                    Creating Account...
-                  </>
-                ) : (
-                  'Sign Up'
-                )}
+          {/* FOOTER */}
 
-              </button>
-
-              {/* LOGIN LINK */}
-
-              <div className="text-center mt-3">
-
-                <p>
-                  Already have an account?{' '}
-
-                  <Link
-                    to="/login"
-                    className="text-decoration-none"
-                    style={{
-                      color: 'var(--peacock-blue)'
-                    }}
-                  >
-                    Login
-                  </Link>
-
-                </p>
-
-              </div>
-
-            </form>
-
+          <div className="sv-auth-card-footer">
+            <p>
+              Already a member?{' '}
+              <Link to="/login" className="sv-auth-text-link">
+                Sign in
+              </Link>
+            </p>
           </div>
 
-        </div>
-
+        </section>
       </div>
-
-    </div>
+    </main>
   );
 };
 

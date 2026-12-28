@@ -5,7 +5,7 @@ import {
   Routes,
   Route
 } from 'react-router-dom';
-
+import SabhaAIPage from './pages/SabhaAIPage';
 // Theme
 import { ThemeProvider } from './context/ThemeContext';
 
@@ -241,6 +241,10 @@ function App() {
                 path="/create-debate"
                 element={<CreateDebate />}
               />
+              <Route
+  path="/ai"
+  element={<SabhaAIPage user={user} />}
+/>
 
               {/* FALLBACK */}
 

@@ -1,6 +1,5 @@
-
 /* ==========================================
-   SABHAVERSE 2.0 — POST DETAIL
+   SABHAVERSE 2.0 â€” POST DETAIL
 ========================================== */
 
 .sv-post-detail {
@@ -1496,5 +1495,78 @@
   .sv-post-sidebar-back,
   .sv-related-post-item strong {
     transition: none;
+  }
+}
+
+
+/* =========================================================
+   AUTHOR-ONLY POST ACTIONS â€” EDIT AND DELETE
+========================================================= */
+
+.sv-post-owner-actions__buttons {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.sv-post-edit-trigger:disabled,
+.sv-post-delete-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.sv-post-delete-trigger {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+
+  min-height: 37px;
+  padding: 8px 13px;
+
+  border: 1px solid #dfb9ad;
+  border-radius: 4px;
+
+  background: #fff6f3;
+  color: #934d3c;
+
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.sv-post-delete-trigger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #c77e6b;
+  background: #fbe9e3;
+}
+
+html[data-theme="dark"] .sv-post-delete-trigger {
+  border-color: rgba(222, 143, 125, 0.4);
+  background: #392a2b;
+  color: #f0b8aa;
+}
+
+html[data-theme="dark"] .sv-post-delete-trigger:hover:not(:disabled) {
+  border-color: #df917f;
+  background: #493132;
+}
+
+@media (max-width: 540px) {
+  .sv-post-owner-actions {
+    align-items: flex-start;
+  }
+
+  .sv-post-owner-actions__buttons {
+    width: 100%;
+    justify-content: flex-start;
   }
 }

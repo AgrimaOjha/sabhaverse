@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { debateService } from '../../services/api';
 import './debate-detail.css';
-
+import DiscussionIntelligence from '../ai/DiscussionIntelligence';
 // ==================================================
 // DEBATE GUIDELINES
 // ==================================================
@@ -43,6 +43,14 @@ const getRoleName = (role) => {
   if (normalizedRole === 'OPPONENT') return 'Opponent';
 
   return 'Neutral';
+};
+
+const getStoredUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem('user') || 'null');
+  } catch {
+    return null;
+  }
 };
 
 const ROLE_OPTIONS = [
@@ -188,6 +196,18 @@ const DebateDetail = () => {
 
   const [submitting, setSubmitting] = useState(false);
 
+  // Author-only debate deletion
+  const [deletingDebate, setDeletingDebate] = useState(false);
+  const [deleteDebateError, setDeleteDebateError] = useState('');
+
+  const currentUserId = getStoredUser()?.id;
+
+  const isDebateOwner = Boolean(
+    currentUserId &&
+    debate?.author?.id &&
+    String(currentUserId) === String(debate.author.id)
+  );
+
   // ==================================================
   // FETCH DEBATE FROM DATABASE
   // ==================================================
@@ -198,6 +218,7 @@ const DebateDetail = () => {
     const fetchDebate = async () => {
       setLoading(true);
       setError('');
+      setDeleteDebateError('');
 
       try {
         const results = await Promise.allSettled([
@@ -274,6 +295,41 @@ const DebateDetail = () => {
     };
 
   }, [id]);
+
+  // ==================================================
+  // DELETE DEBATE — AUTHOR ONLY
+  // ==================================================
+
+  const handleDeleteDebate = async () => {
+    if (!isDebateOwner || !debate || deletingDebate) return;
+
+    const confirmed = window.confirm(
+      `Delete "${debate.title}"?\n\nAll replies in this debate will also be permanently deleted. This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    if (!localStorage.getItem('token')) {
+      navigate('/login');
+      return;
+    }
+
+    setDeletingDebate(true);
+    setDeleteDebateError('');
+
+    try {
+      await debateService.deleteDebate(debate.id);
+      navigate('/debates', { replace: true });
+    } catch (err) {
+      setDeleteDebateError(
+        err.response?.data?.message ||
+        err.message ||
+        'Unable to delete this debate. Please try again.'
+      );
+    } finally {
+      setDeletingDebate(false);
+    }
+  };
 
   // ==================================================
   // SUBMIT A DEBATE ARGUMENT
@@ -457,6 +513,34 @@ const DebateDetail = () => {
 
             </header>
 
+            {/* AUTHOR-ONLY DEBATE ACTIONS */}
+
+            {isDebateOwner && (
+              <div className="sv-debate-owner-actions">
+                <span>
+                  <i className="bi bi-person-check" />
+                  Your debate
+                </span>
+
+                <button
+                  type="button"
+                  className="sv-debate-delete-trigger"
+                  onClick={handleDeleteDebate}
+                  disabled={deletingDebate || submitting}
+                >
+                  <i className="bi bi-trash3" />
+                  {deletingDebate ? 'Deleting...' : 'Delete debate'}
+                </button>
+              </div>
+            )}
+
+            {isDebateOwner && deleteDebateError && (
+              <div className="sv-debate-delete-error" role="alert">
+                <i className="bi bi-exclamation-circle" />
+                {deleteDebateError}
+              </div>
+            )}
+
             {/* DEBATE DESCRIPTION */}
 
             <section className="sv-debate-description">
@@ -638,6 +722,12 @@ const DebateDetail = () => {
               </form>
 
             </section>
+            {/* SABHA AI — DEBATE INTELLIGENCE */}
+
+<DiscussionIntelligence
+  type="debate"
+  discussionId={debate.id}
+/>
 
             {/* COMMUNITY ARGUMENTS */}
 

@@ -181,5 +181,20 @@ export const savedPostService = {
 // --------------------------------------------------
 // DEFAULT EXPORT
 // --------------------------------------------------
+// --------------------------------------------------
+// SABHA AI SERVICE
+// --------------------------------------------------
 
-export default API;
+export const aiService = {
+  sendMessage: (message, history = []) =>
+    API.post('/api/ai/chat', { message, history }),
+
+  analyzePost: (postId) =>
+    API.post(`/api/ai/analyze/post/${postId}`),
+
+  analyzeDebate: (debateId) =>
+    API.post(`/api/ai/analyze/debate/${debateId}`),
+
+  assistWriting: (payload) =>
+    API.post('/api/ai/writing', payload),
+};

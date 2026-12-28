@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { postService } from '../../services/api';
 import './create-post.css';
-
+import AIWritingAssistant from '../ai/AIWritingAssistant';
 // ==================================================
 // POST CATEGORIES
 // ==================================================
@@ -380,6 +380,16 @@ const CreatePost = ({ user }) => {
                 </div>
 
               </div>
+              {/* SABHA AI WRITING COMPANION */}
+
+<AIWritingAssistant
+  mode="post"
+  title={title}
+  content={content}
+  category={category}
+  onApplyTitle={setTitle}
+  onApplyContent={setContent}
+/>
 
               {/* FORM FOOTER */}
 
