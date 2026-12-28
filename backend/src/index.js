@@ -11,18 +11,29 @@ const savedPostRoutes = require('./routes/savedPost.routes');
 const aiRoutes = require('./routes/ai.routes');
 
 const app = express();
+const PORT = process.env.PORT || 3000;
 
-// Render provides PORT at runtime. Keep 3000 as the local-development fallback.
-const PORT = Number(process.env.PORT) || 3000;
-const HOST = '0.0.0.0';
+const allowedOrigins = new Set([
+  'http://localhost:3001',
+  'https://sabhaverse.vercel.app',
+  ...(process.env.FRONTEND_URL || '')
+    .split(',')
+    .map(origin => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+]);
 
 app.use(cors({
-  origin: [
-    'http://localhost:3001',
-    'https://sabhaverse.vercel.app',
-  ],
-  methods: 'GET,POST,PUT,DELETE',
-  allowedHeaders: 'Content-Type, Authorization',
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(
+      new Error(`CORS blocked origin: ${origin}`)
+    );
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
 app.use(express.json({ limit: '64kb' }));
@@ -34,22 +45,20 @@ app.use('/api/comments', commentRoutes);
 app.use('/api/debates', debateRoutes);
 app.use('/api/ai', aiRoutes);
 
-// Simple health endpoint for deployment checks and diagnostics.
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok' });
-});
-
 app.get('/', (req, res) => {
   res.json({
-    message: 'Welcome to SabhaVerse API',
+    message: 'Welcome to SabhaVerse API'
   });
 });
 
-const server = app.listen(PORT, HOST, () => {
-  console.log(`🚀 SabhaVerse API is listening on http://${HOST}:${PORT}`);
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok'
+  });
 });
 
-server.on('error', (error) => {
-  console.error('SabhaVerse API server failed to start:', error);
-  process.exit(1);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(
+    `🚀 SabhaVerse API listening on port ${PORT}`
+  );
 });
