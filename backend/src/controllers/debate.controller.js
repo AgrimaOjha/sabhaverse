@@ -5,9 +5,9 @@ exports.getAllDebates = async (req, res) => {
   try {
     const { page = 1, limit = 10, category, sortBy = 'createdAt', order = 'desc' } = req.query;
     const skip = (page - 1) * parseInt(limit);
-    
+
     const where = category ? { category } : {};
-    
+
     const debates = await prisma.debate.findMany({
       where,
       include: {
@@ -28,9 +28,9 @@ exports.getAllDebates = async (req, res) => {
       skip,
       take: parseInt(limit)
     });
-    
+
     const total = await prisma.debate.count({ where });
-    
+
     res.json({
       debates,
       totalPages: Math.ceil(total / parseInt(limit)),
@@ -46,7 +46,7 @@ exports.getAllDebates = async (req, res) => {
 exports.getDebateById = async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     const debate = await prisma.debate.findUnique({
       where: { id },
       include: {
@@ -74,11 +74,11 @@ exports.getDebateById = async (req, res) => {
         }
       }
     });
-    
+
     if (!debate) {
       return res.status(404).json({ message: 'Debate not found' });
     }
-    
+
     res.json(debate);
   } catch (error) {
     console.error('Get debate by ID error:', error);
@@ -91,7 +91,7 @@ exports.createDebate = async (req, res) => {
   try {
     const { title, description, category, imageUrl } = req.body;
     const authorId = req.user.id;
-    
+
     const debate = await prisma.debate.create({
       data: {
         title,
@@ -112,7 +112,7 @@ exports.createDebate = async (req, res) => {
         }
       }
     });
-    
+
     res.status(201).json(debate);
   } catch (error) {
     console.error('Create debate error:', error);
@@ -126,21 +126,20 @@ exports.updateDebate = async (req, res) => {
     const { id } = req.params;
     const { title, description, category, imageUrl } = req.body;
     const userId = req.user.id;
-    
 
     const existingDebate = await prisma.debate.findUnique({
       where: { id },
       select: { authorId: true }
     });
-    
+
     if (!existingDebate) {
       return res.status(404).json({ message: 'Debate not found' });
     }
-    
+
     if (existingDebate.authorId !== userId) {
       return res.status(403).json({ message: 'Not authorized to update this debate' });
     }
-    
+
     const updatedDebate = await prisma.debate.update({
       where: { id },
       data: {
@@ -159,7 +158,7 @@ exports.updateDebate = async (req, res) => {
         }
       }
     });
-    
+
     res.json(updatedDebate);
   } catch (error) {
     console.error('Update debate error:', error);
@@ -167,59 +166,74 @@ exports.updateDebate = async (req, res) => {
   }
 };
 
-// Delete a debate
+// Delete a debate and its replies in one transaction.
 exports.deleteDebate = async (req, res) => {
   try {
     const { id } = req.params;
     const userId = req.user.id;
-    
 
-    const existingDebate = await prisma.debate.findUnique({
-      where: { id },
-      select: { authorId: true }
+    const result = await prisma.$transaction(async (tx) => {
+      const existingDebate = await tx.debate.findUnique({
+        where: { id },
+        select: { authorId: true }
+      });
+
+      if (!existingDebate) {
+        return 'not_found';
+      }
+
+      if (existingDebate.authorId !== userId) {
+        return 'forbidden';
+      }
+
+      await tx.debateReply.deleteMany({
+        where: { debateId: id }
+      });
+
+      await tx.debate.delete({
+        where: { id }
+      });
+
+      return 'deleted';
     });
-    
-    if (!existingDebate) {
-      return res.status(404).json({ message: 'Debate not found' });
+
+    if (result === 'not_found') {
+      return res.status(404).json({
+        message: 'Debate not found.'
+      });
     }
-    
-    if (existingDebate.authorId !== userId) {
-      return res.status(403).json({ message: 'Not authorized to delete this debate' });
+
+    if (result === 'forbidden') {
+      return res.status(403).json({
+        message: 'Not authorized to delete this debate.'
+      });
     }
-    
 
-    await prisma.debateReply.deleteMany({
-      where: { debateId: id }
+    return res.status(200).json({
+      message: 'Debate and its replies deleted successfully.'
     });
-    
-
-    await prisma.debate.delete({
-      where: { id }
-    });
-    
-    res.json({ message: 'Debate deleted successfully' });
   } catch (error) {
     console.error('Delete debate error:', error);
-    res.status(500).json({ message: 'Server error' });
+    return res.status(500).json({
+      message: 'Unable to delete debate.'
+    });
   }
 };
-
 
 exports.addReply = async (req, res) => {
   try {
     const { debateId } = req.params;
     const { content, role } = req.body;
     const authorId = req.user.id;
-    
 
     const debate = await prisma.debate.findUnique({
       where: { id: debateId }
     });
-    
+
     if (!debate) {
       return res.status(404).json({ message: 'Debate not found' });
     }
-    
+
     const reply = await prisma.debateReply.create({
       data: {
         content,
@@ -241,7 +255,7 @@ exports.addReply = async (req, res) => {
         }
       }
     });
-    
+
     res.status(201).json(reply);
   } catch (error) {
     console.error('Add reply error:', error);
@@ -253,23 +267,22 @@ exports.addReply = async (req, res) => {
 exports.upvoteDebate = async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     const debate = await prisma.debate.findUnique({
       where: { id },
       select: { upvotes: true, authorId: true }
     });
-    
+
     if (!debate) {
       return res.status(404).json({ message: 'Debate not found' });
     }
-    
+
     const updatedDebate = await prisma.debate.update({
       where: { id },
       data: {
         upvotes: debate.upvotes + 1
       }
     });
-    
 
     await prisma.user.update({
       where: { id: debate.authorId },
@@ -279,7 +292,7 @@ exports.upvoteDebate = async (req, res) => {
         }
       }
     });
-    
+
     res.json(updatedDebate);
   } catch (error) {
     console.error('Upvote debate error:', error);

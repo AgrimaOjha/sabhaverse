@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { debateService } from '../../services/api';
 import './create-debate.css';
-
+import AIWritingAssistant from '../ai/AIWritingAssistant';
 // ==================================================
 // DEBATE CATEGORIES
 // Preserve the existing database category values.
@@ -363,6 +363,16 @@ const CreateDebate = () => {
                 </div>
 
               </div>
+              {/* SABHA AI WRITING COMPANION */}
+
+<AIWritingAssistant
+  mode="debate"
+  title={title}
+  content={description}
+  category={category}
+  onApplyTitle={setTitle}
+  onApplyContent={setDescription}
+/>
 
               {/* CATEGORY */}
 

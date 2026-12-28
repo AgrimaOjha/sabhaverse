@@ -362,51 +362,90 @@ exports.updatePost = async (req, res) => {
 // DELETE POST
 // ==================================================
 
+
 exports.deletePost = async (req, res) => {
   try {
     const { id } = req.params;
     const userId = req.user.id;
 
-    const existingPost = await prisma.post.findUnique({
-      where: { id },
-      select: {
-        authorId: true
+    const result = await prisma.$transaction(async (tx) => {
+      const existingPost = await tx.post.findUnique({
+        where: { id },
+        select: { authorId: true },
+      });
+
+      if (!existingPost) {
+        return 'not_found';
       }
+
+      if (existingPost.authorId !== userId) {
+        return 'forbidden';
+      }
+
+      // Find all comments belonging to this post.
+      const comments = await tx.comment.findMany({
+        where: { postId: id },
+        select: { id: true },
+      });
+
+      const commentIds = comments.map((comment) => comment.id);
+
+      // Remove comment votes before deleting comments.
+      if (commentIds.length > 0) {
+        await tx.commentVote.deleteMany({
+          where: {
+            commentId: { in: commentIds },
+          },
+        });
+      }
+
+      // Remove comments and nested replies.
+      await tx.comment.deleteMany({
+        where: { postId: id },
+      });
+
+      // Remove post votes.
+      await tx.postVote.deleteMany({
+        where: { postId: id },
+      });
+
+      // Remove saved-post records.
+      await tx.savedPost.deleteMany({
+        where: { postId: id },
+      });
+
+      // Finally remove the post.
+      await tx.post.delete({
+        where: { id },
+      });
+
+      return 'deleted';
     });
 
-    if (!existingPost) {
+    if (result === 'not_found') {
       return res.status(404).json({
-        message: 'Post not found.'
+        message: 'Post not found.',
       });
     }
 
-    if (existingPost.authorId !== userId) {
+    if (result === 'forbidden') {
       return res.status(403).json({
-        message: 'Not authorized to delete this post.'
+        message: 'Not authorized to delete this post.',
       });
     }
 
-    // Delete associated comments first
-    await prisma.comment.deleteMany({
-      where: { postId: id }
+    return res.status(200).json({
+      message: 'Post and associated content deleted successfully.',
     });
-
-    await prisma.post.delete({
-      where: { id }
-    });
-
-    res.json({
-      message: 'Post deleted successfully.'
-    });
-
   } catch (error) {
     console.error('Delete post error:', error);
 
-    res.status(500).json({
-      message: 'Unable to delete post.'
+    return res.status(500).json({
+      message: 'Unable to delete post.',
     });
   }
 };
+
 
 
 // ==================================================
