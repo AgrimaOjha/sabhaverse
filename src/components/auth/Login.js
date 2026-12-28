@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../../services/api';
+import './auth-pages.css';
 
 const Login = ({ setUser }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -15,25 +18,36 @@ const Login = ({ setUser }) => {
     setLoading(true);
 
     try {
-      const response = await authService.login({ email, password });
-      console.log('Login response:', response?.data);
-      console.log('Stored token:', localStorage.getItem('token'));
-      console.log('Stored user (raw):', localStorage.getItem('user'));
+      const response = await authService.login({
+        email: email.trim().toLowerCase(),
+        password,
+      });
 
       try {
-        const me = await authService.getCurrentUser();
-        console.log('Current user (/auth/me):', me?.data);
-        if (setUser) setUser(me?.data);
-      } catch (meErr) {
-        console.warn('Fetching current user failed, falling back to login payload:', meErr);
-        const user = response?.data?.user;
-        if (setUser && user) setUser(user);
+        const meResponse = await authService.getCurrentUser();
+
+        const currentUser =
+          meResponse?.data?.user ||
+          meResponse?.data ||
+          response?.data?.user;
+
+        if (typeof setUser === 'function' && currentUser) {
+          setUser(currentUser);
+        }
+      } catch (meError) {
+        const fallbackUser = response?.data?.user;
+
+        if (typeof setUser === 'function' && fallbackUser) {
+          setUser(fallbackUser);
+        }
       }
 
-      navigate('/');
-    } catch (error) {
-      setError(error.response?.data?.message || 'Failed to log in. Please check your credentials.');
-      console.error(error);
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          'Failed to log in. Please check your credentials.'
+      );
     } finally {
       setLoading(false);
     }
@@ -42,96 +56,222 @@ const Login = ({ setUser }) => {
   const handleGoogleSignIn = async () => {
     setError('');
     setLoading(true);
-    
+
     try {
-      
-      setError('Google Sign In is not available with our custom backend yet.');
-    } catch (error) {
-      setError('Failed to sign in with Google.');
-      console.error(error);
+      setError(
+        'Google sign-in is not connected to the custom backend yet.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="container py-5">
-      <div className="row justify-content-center">
-        <div className="col-md-6 col-lg-5">
-          <div className="indian-border">
-            <div className="lotus-header mb-4 text-center">
-              <h2>Welcome Back to SabhaVerse</h2>
-              <p className="mb-0">Login to join the discussion</p>
+    <main className="sv-auth-page sv-auth-page--login">
+      <div className="sv-auth-shell">
+
+        {/* EDITORIAL INTRODUCTION */}
+
+        <section className="sv-auth-intro">
+          <span className="sv-auth-eyebrow">
+            <span />
+            A SABHAVERSE ACCOUNT
+          </span>
+
+          <h1>
+            Ideas grow when
+            <em> we explore them.</em>
+          </h1>
+
+          <p className="sv-auth-intro-description">
+            Return to a space where knowledge meets curiosity.
+            Discover Indian Knowledge Systems, exchange perspectives
+            and continue meaningful conversations.
+          </p>
+
+          <div className="sv-auth-knowledge-note">
+            <span className="sv-auth-knowledge-symbol">विद्या</span>
+
+            <div>
+              <strong>The pursuit of knowledge</strong>
+              <p>
+                A living tradition, carried forward through conversation.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* LOGIN CARD */}
+
+        <section className="sv-auth-card">
+          <header className="sv-auth-card-header">
+            <div className="sv-auth-card-icon">
+              <i className="bi bi-person-circle" aria-hidden="true" />
             </div>
 
-            {error && <div className="alert alert-danger">{error}</div>}
+            <span className="sv-auth-card-eyebrow">
+              MEMBER ACCESS
+            </span>
 
-            <form onSubmit={handleSubmit}>
-              <div className="mb-3">
-                <label htmlFor="email" className="form-label">Email</label>
+            <h2>Welcome back.</h2>
+
+            <p>
+              Sign in to continue your SabhaVerse journey.
+            </p>
+          </header>
+
+          {error && (
+            <div
+              className="sv-auth-alert"
+              role="alert"
+              aria-live="polite"
+            >
+              <i className="bi bi-info-circle" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="sv-auth-form">
+
+            {/* EMAIL */}
+
+            <div className="sv-auth-field">
+              <label htmlFor="login-email">
+                Email address
+              </label>
+
+              <div className="sv-auth-input-wrap">
+                <i
+                  className="bi bi-envelope sv-auth-field-icon"
+                  aria-hidden="true"
+                />
+
                 <input
                   type="email"
-                  className="form-control"
-                  id="email"
+                  id="login-email"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
                   required
+                  disabled={loading}
                 />
               </div>
+            </div>
 
-              <div className="mb-3">
-                <label htmlFor="password" className="form-label">Password</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  id="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
+            {/* PASSWORD */}
 
-              <div className="mb-3 text-end">
-                <Link to="/forgot-password" className="text-decoration-none" style={{ color: 'var(--peacock-blue)' }}>
-                  Forgot Password?
+            <div className="sv-auth-field">
+              <div className="sv-auth-label-row">
+                <label htmlFor="login-password">
+                  Password
+                </label>
+
+                <Link
+                  to="/forgot-password"
+                  className="sv-auth-text-link"
+                >
+                  Forgot password?
                 </Link>
               </div>
 
-              <button
-                type="submit"
-                className="btn btn-primary w-100 mb-3"
-                disabled={loading}
-              >
-                {loading ? 'Logging in...' : 'Login'}
-              </button>
+              <div className="sv-auth-input-wrap">
+                <i
+                  className="bi bi-lock sv-auth-field-icon"
+                  aria-hidden="true"
+                />
 
-              <div className="text-center mb-3">
-                <span>OR</span>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  id="login-password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  disabled={loading}
+                />
+
+                <button
+                  type="button"
+                  className="sv-auth-password-toggle"
+                  onClick={() => setShowPassword((current) => !current)}
+                  aria-label={
+                    showPassword ? 'Hide password' : 'Show password'
+                  }
+                  disabled={loading}
+                >
+                  <i
+                    className={`bi ${
+                      showPassword ? 'bi-eye-slash' : 'bi-eye'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
+            </div>
 
-              <button
-                type="button"
-                className="btn btn-outline-secondary w-100 mb-3"
-                onClick={handleGoogleSignIn}
-                disabled={loading}
-              >
-                <i className="bi bi-google me-2"></i>
-                Continue with Google
-              </button>
+            {/* SUBMIT */}
 
-              <div className="text-center mt-4">
-                <p>
-                  Don't have an account?{' '}
-                  <Link to="/signup" className="text-decoration-none" style={{ color: 'var(--peacock-blue)' }}>
-                    Sign Up
-                  </Link>
-                </p>
-              </div>
-            </form>
+            <button
+              type="submit"
+              className="sv-auth-submit"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <span
+                    className="spinner-border spinner-border-sm"
+                    aria-hidden="true"
+                  />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Sign in
+                  <i className="bi bi-arrow-right" aria-hidden="true" />
+                </>
+              )}
+            </button>
+
+            {/* DIVIDER */}
+
+            <div className="sv-auth-divider">
+              <span>OR</span>
+            </div>
+
+            {/* GOOGLE */}
+
+            <button
+              type="button"
+              className="sv-auth-google"
+              onClick={handleGoogleSignIn}
+              disabled={loading}
+            >
+              <i className="bi bi-google" aria-hidden="true" />
+              Continue with Google
+            </button>
+
+            <p className="sv-auth-provider-note">
+              Google authentication is not yet enabled.
+            </p>
+
+          </form>
+
+          {/* FOOTER */}
+
+          <div className="sv-auth-card-footer">
+            <p>
+              New to SabhaVerse?{' '}
+              <Link to="/signup" className="sv-auth-text-link">
+                Create an account
+              </Link>
+            </p>
           </div>
-        </div>
+
+        </section>
       </div>
-    </div>
+    </main>
   );
 };
 
