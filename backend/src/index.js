@@ -1,4 +1,3 @@
-
 const express = require('express');
 const cors = require('cors');
 
@@ -12,7 +11,10 @@ const savedPostRoutes = require('./routes/savedPost.routes');
 const aiRoutes = require('./routes/ai.routes');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+
+// Render provides PORT at runtime. Keep 3000 as the local-development fallback.
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = '0.0.0.0';
 
 app.use(cors({
   origin: [
@@ -32,12 +34,22 @@ app.use('/api/comments', commentRoutes);
 app.use('/api/debates', debateRoutes);
 app.use('/api/ai', aiRoutes);
 
+// Simple health endpoint for deployment checks and diagnostics.
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
 app.get('/', (req, res) => {
   res.json({
     message: 'Welcome to SabhaVerse API',
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server is running on port ${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`🚀 SabhaVerse API is listening on http://${HOST}:${PORT}`);
+});
+
+server.on('error', (error) => {
+  console.error('SabhaVerse API server failed to start:', error);
+  process.exit(1);
 });
